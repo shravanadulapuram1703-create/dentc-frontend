@@ -6,16 +6,17 @@
 // `reply_received_on`). A modern inbox needs one entry per direction, so
 // {@link rowToEntries} fans a row out into up to two {@link SmsEntry} items.
 //
-// Field identifiers stay snake_case (CLAUDE.md). Status/type vocabularies are
-// Twilio's, so the backend can persist Twilio callbacks verbatim
-// (docs/sms/SMS_BACKEND_DEVREPORT.md, SMS-1..3).
+// Field identifiers stay snake_case (CLAUDE.md). The status vocabulary is the
+// backend's provider-neutral one (`GET /sms/metadata` → send_statuses); the
+// backend maps RingCentral's messageStatus onto it (RC-BE-8,
+// docs/ringcentral/RINGCENTRAL_INTEGRATION_PLAN.md).
 
 import type { SmsMessageRead } from "@/api/generated/model";
 
 export type SmsDirection = "outbound" | "inbound";
 
 /**
- * Twilio message status vocabulary (+ `unknown` for legacy rows). Outbound
+ * Message status vocabulary (+ `unknown` for legacy rows). Outbound
  * messages walk queued → sending → sent → delivered (or undelivered/failed);
  * inbound messages are always `received`.
  */
@@ -57,21 +58,23 @@ export const SMS_MESSAGE_TYPE_LABEL: Record<SmsMessageType, string> = {
  * responses (see {@link REPLY_KEYWORDS}): confirm, decline, or STOP. Anything
  * else is `other` and needs a human.
  */
-export type ReplyIntent = "confirm" | "decline" | "opt_out" | "help" | "other";
+export type ReplyIntent = "confirm" | "decline" | "reschedule" | "opt_out" | "opt_in" | "help" | "other";
 
 /**
  * Keyword protocol shared with the backend webhook (SMS-2). Matching is
  * case-insensitive on the first word of the reply.
  *
- * NOTE: `CANCEL` is deliberately NOT a decline keyword — Twilio treats
- * STOP/STOPALL/UNSUBSCRIBE/CANCEL/END/QUIT as carrier-level opt-outs, so a
+ * NOTE: `CANCEL` is deliberately NOT a decline keyword — carriers (and
+ * RingCentral) treat STOP/STOPALL/UNSUBSCRIBE/CANCEL/END/QUIT as opt-outs, so a
  * patient who texts CANCEL is blocked from all future texts. Templates say
  * "NO to decline" for that reason.
  */
 export const REPLY_KEYWORDS: Record<Exclude<ReplyIntent, "other">, string[]> = {
   confirm: ["yes", "y", "c", "confirm", "confirmed", "ok", "okay"],
-  decline: ["no", "n", "d", "decline", "declined", "reschedule", "r"],
+  decline: ["no", "n", "d", "decline", "declined"],
+  reschedule: ["reschedule", "r"],
   opt_out: ["stop", "stopall", "unsubscribe", "cancel", "end", "quit"],
+  opt_in: ["start", "unstop", "resume", "subscribe", "continue"],
   help: ["help", "info"],
 };
 
@@ -99,18 +102,27 @@ export interface SmsEntry {
   created_by: number | null;
   /** Set on the outbound entry while the send is still in flight. */
   optimistic?: boolean;
-  /** Human-readable failure reason (Twilio error text) when known. */
+  /** Human-readable failure reason (provider error text) when known. */
   error?: string | null;
   intent?: ReplyIntent;
+  /** Server flagged the reply for a human (unrecognised text, cancel, reschedule). */
+  needs_attention?: boolean;
 }
 
-/** Twilio's status vocabulary is lowercase; legacy rows say "Success"/null. */
+/**
+ * Stored status → {@link SmsStatus}. Lowercase canonical values pass through;
+ * legacy rows say "Success"/null; rows written before the backend's canonical
+ * mapping (RC-BE-8) may hold RingCentral's raw names lowercased —
+ * `deliveryfailed` (carrier could not deliver) and `sendingfailed` (never left
+ * RingCentral).
+ */
 export function normalizeStatus(raw: string | null | undefined, direction: SmsDirection): SmsStatus {
   if (direction === "inbound") return "received";
   const s = (raw ?? "").trim().toLowerCase();
   if (!s) return "unknown";
   if (s === "success" || s === "ok" || s === "delivered") return "delivered";
-  if (s === "error" || s === "failure") return "failed";
+  if (s === "error" || s === "failure" || s === "sendingfailed") return "failed";
+  if (s === "deliveryfailed") return "undelivered";
   const known: SmsStatus[] = [
     "queued",
     "accepted",
@@ -148,27 +160,46 @@ export function normalizeMessageType(raw: string | null | undefined, body: strin
   return s ? "other" : "manual";
 }
 
-/** Classify a patient reply by its first word (Twilio also handles STOP/HELP at the carrier). */
+/** Classify a patient reply by its first word (the carrier also acts on STOP/HELP). */
 export function classifyReply(body: string): ReplyIntent {
   const first = body.trim().toLowerCase().replace(/[^a-z]/g, " ").trim().split(/\s+/)[0] ?? "";
   if (!first) return "other";
-  for (const intent of ["opt_out", "confirm", "decline", "help"] as const) {
+  for (const intent of ["opt_out", "opt_in", "confirm", "decline", "reschedule", "help"] as const) {
     if (REPLY_KEYWORDS[intent].includes(first)) return intent;
   }
   return "other";
 }
 
+/**
+ * The webhook's own vocabulary (`sms_service.classify_reply`) → ours. The
+ * server writes `stop` / `start` / `cancel` / `reschedule`; the documented
+ * SMS-3 enum used `opt_out` / `decline`. Both are accepted (SMS-AUTO-4).
+ */
+const SERVER_INTENT: Record<string, ReplyIntent> = {
+  confirm: "confirm",
+  decline: "decline",
+  cancel: "decline",
+  reschedule: "reschedule",
+  stop: "opt_out",
+  opt_out: "opt_out",
+  start: "opt_in",
+  opt_in: "opt_in",
+  help: "help",
+  other: "other",
+};
+
 /** Backend-classified intent (SMS-2) when present; falls back to client-side keywords. */
 export function normalizeIntent(raw: string | null | undefined): ReplyIntent | null {
   const s = (raw ?? "").trim().toLowerCase();
-  const known: ReplyIntent[] = ["confirm", "decline", "opt_out", "help", "other"];
-  return (known as string[]).includes(s) ? (s as ReplyIntent) : null;
+  return SERVER_INTENT[s] ?? null;
 }
 
 export const REPLY_INTENT_LABEL: Record<ReplyIntent, string> = {
   confirm: "Confirmed",
   decline: "Declined",
+  reschedule: "Wants to reschedule",
   opt_out: "Opted out (STOP)",
+  opt_in: "Opted back in",
   help: "Asked for help",
   other: "Needs review",
 };
@@ -177,7 +208,7 @@ export const REPLY_INTENT_LABEL: Record<ReplyIntent, string> = {
 function outboundAt(row: SmsMessageRead): string {
   // Migrated legacy rows carry the migration date in `created_at`; the real
   // send time is `delivered_on`. Newly created rows have `delivered_on=null`
-  // until the Twilio status callback lands, so fall back to `created_at`.
+  // until the delivery receipt lands, so fall back to `created_at`.
   return row.delivered_on ?? row.created_at;
 }
 
@@ -207,10 +238,10 @@ export function rowToEntries(row: SmsMessageRead): SmsEntry[] {
       at: row.sent_at ?? outboundAt(row),
       // Outbound texts are "read" by definition; unread only applies to replies.
       is_read: true,
-      // Twilio's failure reason, persisted by the gateway (SMS-1/SMS-3).
+      // The provider's failure reason, persisted by the gateway (SMS-1/SMS-3).
       error: row.error_message
         ? row.error_code
-          ? `${row.error_message} (Twilio ${row.error_code})`
+          ? `${row.error_message} (RingCentral ${row.error_code})`
           : row.error_message
         : null,
     });
@@ -229,6 +260,7 @@ export function rowToEntries(row: SmsMessageRead): SmsEntry[] {
       at: row.reply_received_on ?? row.delivered_on ?? row.created_at,
       is_read: row.is_read,
       intent: normalizeIntent(row.reply_intent) ?? classifyReply(reply),
+      needs_attention: row.needs_attention,
     });
   }
   return out;

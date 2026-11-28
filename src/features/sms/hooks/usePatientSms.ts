@@ -1,7 +1,7 @@
 // React Query wiring for one patient's SMS thread.
 //
 // - Polls the log every SMS_POLL_MS while the tab is visible so replies and
-//   Twilio delivery-status updates (written by backend webhooks) show up
+//   RingCentral delivery-status updates (written by the backend webhook) show up
 //   without a reload. Push (WebSocket/SSE) is gap SMS-4.
 // - Sends render optimistically (`optimistic: true`) and are reconciled by
 //   the refetch that follows the mutation.
@@ -14,11 +14,14 @@ import type { SmsMessageRead } from "@/api/generated/model";
 import { useAuth } from "@/contexts/AuthContext";
 import { computeStats, rowsToEntries, type SmsEntry, type SmsMessageType } from "../smsModel";
 import { getSmsTransport, newClientId, SMS_POLL_MS } from "../smsService";
-import type { SmsSendCapability } from "../transport/types";
+import { UNKNOWN_GATEWAY, type SmsGatewayInfo } from "../transport/types";
+
+/** How often the gateway / webhook health is re-read. */
+const GATEWAY_STALE_MS = 60_000;
 
 export const smsKeys = {
   patient: (patient_id: number) => ["sms", "patient", patient_id] as const,
-  capability: ["sms", "capability"] as const,
+  gateway: ["sms", "gateway"] as const,
 };
 
 export interface SendArgs {
@@ -76,11 +79,14 @@ export function usePatientSms(patient_id: number, enabled = true) {
     staleTime: 5_000,
   });
 
-  const capabilityQuery = useQuery<SmsSendCapability>({
-    queryKey: smsKeys.capability,
-    queryFn: () => transport.getSendCapability(),
-    staleTime: Infinity,
+  const gatewayQuery = useQuery<SmsGatewayInfo>({
+    queryKey: smsKeys.gateway,
+    queryFn: () => transport.getGateway(),
+    // Re-check now and then so a webhook that recovers (or breaks) shows up.
+    staleTime: GATEWAY_STALE_MS,
+    refetchInterval: GATEWAY_STALE_MS,
   });
+  const gateway = gatewayQuery.data ?? UNKNOWN_GATEWAY;
 
   const rows = useMemo(() => rowsQuery.data ?? [], [rowsQuery.data]);
 
@@ -191,7 +197,8 @@ export function usePatientSms(patient_id: number, enabled = true) {
     isFetching: rowsQuery.isFetching,
     error: rowsQuery.error,
     refetch: rowsQuery.refetch,
-    capability: capabilityQuery.data ?? "unknown",
+    capability: gateway.capability,
+    gateway,
     mode: transport.mode,
     canSimulate: !!transport.simulateInbound,
     send,

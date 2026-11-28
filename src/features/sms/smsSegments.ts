@@ -1,4 +1,4 @@
-// SMS segment math (GSM-7 vs UCS-2), mirroring how Twilio bills a message.
+// SMS segment math (GSM-7 vs UCS-2), mirroring how carriers bill a message.
 //
 //   GSM-7 : 160 chars single segment, 153 per segment when concatenated.
 //   UCS-2 : 70 chars single segment, 67 per segment when concatenated.
@@ -57,5 +57,5 @@ export function countSegments(text: string): SmsSegmentInfo {
   };
 }
 
-/** Hard cap we enforce in the composer (Twilio rejects bodies over 1600 chars). */
+/** Hard cap we enforce in the composer (the backend rejects bodies over 1600 chars). */
 export const SMS_MAX_CHARS = 1600;

@@ -20,6 +20,17 @@ export interface PhoneOption {
   display: string;
 }
 
+/** Live state of every appointment of the patient (cancelled ones included), for reply outcomes. */
+export interface AppointmentState {
+  id: string;
+  date: string;
+  is_cancelled: boolean;
+  is_confirmed: boolean;
+  add_to_call_list: boolean;
+  /** Today or later (and not missed). */
+  is_upcoming: boolean;
+}
+
 export interface AppointmentOption {
   id: string;
   date: string;
@@ -118,6 +129,23 @@ export function useSmsMergeContext(patient_id: number, office_id_hint: number | 
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }, [apptQuery.data, providerLabel, providerName]);
 
+  const appointment_states: Map<string, AppointmentState> = useMemo(() => {
+    const today = todayIso();
+    const map = new Map<string, AppointmentState>();
+    for (const a of apptQuery.data?.items ?? []) {
+      const status = (a.status ?? "").toLowerCase();
+      map.set(a.id, {
+        id: a.id,
+        date: a.date,
+        is_cancelled: a.is_cancelled || status === "cancelled" || status === "canceled",
+        is_confirmed: !!a.confirmed_on || status === "confirmed",
+        add_to_call_list: a.add_to_call_list,
+        is_upcoming: a.date >= today && status !== "missed",
+      });
+    }
+    return map;
+  }, [apptQuery.data]);
+
   const buildContext = useMemo(
     () =>
       (appt: AppointmentOption | null): SmsMergeContext => ({
@@ -140,6 +168,9 @@ export function useSmsMergeContext(patient_id: number, office_id_hint: number | 
     office,
     phones,
     appointments,
+    appointment_states,
+    /** Both the patient and their appointments have loaded (safe to judge reply outcomes). */
+    outcome_ready: patientQuery.isSuccess && apptQuery.isSuccess,
     buildContext,
     sms_opted_out: !!patient?.no_auto_sms,
     isLoading: patientQuery.isLoading || officesQuery.isLoading,

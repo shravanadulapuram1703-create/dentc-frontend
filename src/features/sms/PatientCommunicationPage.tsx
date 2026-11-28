@@ -78,7 +78,7 @@ export default function PatientCommunicationPage() {
     const row = await sms.send({ ...payload, office_id });
     if (row) {
       setComposeOpen(false);
-      if (sms.capability === "log_only") toast.warning("Saved to the SMS log as Queued — the Twilio gateway is not deployed yet.");
+      if (sms.capability === "log_only") toast.warning("Saved to the SMS log as Queued — the SMS gateway is in log-only mode, so it was not sent.");
       else toast.success(sms.capability === "simulated" ? "Demo text sent" : "Text sent");
     }
   };
@@ -119,6 +119,8 @@ export default function PatientCommunicationPage() {
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
+            <SmsModeBanner mode={sms.mode} gateway={sms.gateway} emailCapability={email.capability} />
+            <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden />
             <button
               type="button"
               onClick={() => void sms.refetch()}
@@ -143,8 +145,6 @@ export default function PatientCommunicationPage() {
             </button>
           </div>
         </div>
-
-        <SmsModeBanner mode={sms.mode} capability={sms.capability} />
 
         {tab === "sms" ? (
           <div className="flex min-h-0 flex-1">
@@ -255,7 +255,6 @@ export default function PatientCommunicationPage() {
               >
                 {merge.patient?.no_auto_email ? "Auto-email: opted out" : "Auto-email: allowed"}
               </span>
-              {email.capability === "log_only" && <span className="text-amber-700">Email gateway not configured — sends are logged as Queued.</span>}
             </div>
             <MessageHistory
               items={buildHistory([], applyEmailFilter(email.entries, filter, search))}

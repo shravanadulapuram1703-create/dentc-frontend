@@ -1,7 +1,7 @@
 // Staff-side actions for the three patient responses (YES / NO / STOP).
 //
 // In production the backend webhook (gap SMS-2) applies these automatically
-// the moment Twilio delivers the reply. Until it ships — and for replies the
+// the moment RingCentral delivers the reply. Until it ships — and for replies the
 // webhook could not match — staff can apply the same outcome from the
 // details pane. Both paths write the same fields, so the audit trail is
 // identical:
@@ -9,19 +9,23 @@
 //   confirm  → PATCH /appointments/{id}/status { status: "confirmed" }
 //   decline  → PATCH /appointments/{id}/status { status: "cancelled",
 //               cancellation_reason: "Patient declined via SMS", add_to_call_list: true }
+//   reschedule → PATCH /appointments/{id} { add_to_call_list: true }
 //   opt_out  → PATCH /patients/{id} { no_auto_sms: true }
+//   opt_in   → PATCH /patients/{id} { no_auto_sms: false }
+//
+// useAutoReplyActions applies the same writes automatically.
 
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { updateAppointmentStatus } from "@/api/generated/endpoints/appointments/appointments";
+import { updateAppointment, updateAppointmentStatus } from "@/api/generated/endpoints/appointments/appointments";
 import { updatePatient } from "@/api/generated/endpoints/patients/patients";
 
 export const DECLINE_REASON = "Patient declined via SMS";
 
 export function useReplyActions(patient_id: number) {
   const qc = useQueryClient();
-  const [busy, setBusy] = useState<"confirm" | "decline" | "opt_out" | null>(null);
+  const [busy, setBusy] = useState<"confirm" | "decline" | "reschedule" | "opt_out" | "opt_in" | null>(null);
 
   const invalidate = useCallback(
     (fragment: string) =>
@@ -89,5 +93,31 @@ export function useReplyActions(patient_id: number) {
     [run, invalidate, patient_id],
   );
 
-  return { busy, confirmAppointment, declineAppointment, optOutPatient };
+  const rescheduleAppointment = useCallback(
+    (appointment_id: string) =>
+      run(
+        "reschedule",
+        async () => {
+          await updateAppointment(appointment_id, { add_to_call_list: true });
+          await invalidate("/appointments");
+        },
+        "Patient added to the call list to reschedule",
+      ),
+    [run, invalidate],
+  );
+
+  const optInPatient = useCallback(
+    () =>
+      run(
+        "opt_in",
+        async () => {
+          await updatePatient(patient_id, { no_auto_sms: false });
+          await invalidate("/patients");
+        },
+        "No Auto SMS turned off — automated texts allowed again",
+      ),
+    [run, invalidate, patient_id],
+  );
+
+  return { busy, confirmAppointment, declineAppointment, rescheduleAppointment, optOutPatient, optInPatient };
 }

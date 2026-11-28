@@ -1,0 +1,467 @@
+- generic [ref=f5e2]:
+  - generic [ref=f5e3]:
+    - generic [ref=f5e654]:
+      - generic [ref=f5e655]:
+        - generic [ref=f5e656]:
+          - generic [ref=f5e662] [cursor=pointer]:
+            - heading "Reckon Dental" [level=1] [ref=f5e663]
+            - paragraph [ref=f5e664]: Practice Management System
+          - generic [ref=f5e665]:
+            - 'button "Time clock: clocked out" [ref=f5e667]'
+            - button "Open messages" [ref=f5e672]
+            - button "Report an issue" [ref=f5e675]
+            - button "AppointNow booking requests" [ref=f5e685]
+            - button "Organization Test Dental Group" [ref=f5e690]:
+              - generic [ref=f5e695]:
+                - generic [ref=f5e696]: Organization
+                - generic [ref=f5e697]: Test Dental Group
+            - button "Office Excel Dental of Wexford" [ref=f5e701]:
+              - generic [ref=f5e706]:
+                - generic [ref=f5e707]: Office
+                - generic [ref=f5e708]: Excel Dental of Wexford
+        - generic [ref=f5e711]:
+          - button "Scheduler" [ref=f5e712]
+          - button "Patient" [ref=f5e716]
+          - button "Transactions" [ref=f5e725]
+          - button "Charting" [ref=f5e731]
+          - button "Reports" [ref=f5e738]
+          - button "Utilities" [ref=f5e744]
+          - button "Setup" [ref=f5e750]
+          - button "Help" [ref=f5e757]
+          - button "My Page" [ref=f5e763]
+          - button "Logout" [ref=f5e767]
+      - generic [ref=f5e772]:
+        - generic [ref=f5e774]:
+          - generic [ref=f5e779]:
+            - 'heading "Step 1 of 5: Patient Information" [level=1] [ref=f5e780]'
+            - paragraph [ref=f5e781]: Complete identity fields to unlock the form
+          - generic [ref=f5e783]:
+            - generic [ref=f5e784]: "PGID: —"
+            - generic [ref=f5e785]: "OID: 2"
+        - generic [ref=f5e787]:
+          - button "1 Patient Information" [ref=f5e789]:
+            - generic [ref=f5e790]: "1"
+            - generic [ref=f5e791]: Patient Information
+          - button "2 Responsible Party" [disabled] [ref=f5e794]:
+            - generic [ref=f5e795]: "2"
+            - generic [ref=f5e796]: Responsible Party
+          - button "3 Medical Alerts" [disabled] [ref=f5e799]:
+            - generic [ref=f5e800]: "3"
+            - generic [ref=f5e801]: Medical Alerts
+          - button "4 Questionnaires" [disabled] [ref=f5e804]:
+            - generic [ref=f5e805]: "4"
+            - generic [ref=f5e806]: Questionnaires
+          - button "5 Recall Information" [disabled] [ref=f5e809]:
+            - generic [ref=f5e810]: "5"
+            - generic [ref=f5e811]: Recall Information
+        - generic [ref=f5e812]:
+          - generic [ref=f5e813]:
+            - generic [ref=f5e814]:
+              - generic [ref=f5e815]:
+                - heading "Identity Information (Required)" [level=3] [ref=f5e817]
+                - generic [ref=f5e819]:
+                  - generic [ref=f5e820]:
+                    - generic [ref=f5e821]: Birth Date *
+                    - textbox [active] [ref=f5e822]: 2015-05-05
+                  - generic [ref=f5e823]:
+                    - generic [ref=f5e824]: Age
+                    - textbox [disabled] [ref=f5e825]: "11"
+                  - generic [ref=f5e826]:
+                    - generic [ref=f5e827]: Last Name *
+                    - textbox [ref=f5e828]: Zzqa
+                  - generic [ref=f5e829]:
+                    - generic [ref=f5e830]: First Name *
+                    - textbox [ref=f5e831]: Memberkid
+                  - generic [ref=f5e832]:
+                    - generic [ref=f5e833]: Middle Name
+                    - textbox "Middle Name (optional)" [ref=f5e834]:
+                      - /placeholder: Optional
+                - button "Check Patient" [ref=f5e836]
+              - generic [ref=f5e870]:
+                - generic [ref=f5e871]:
+                  - heading "Additional Details" [level=3] [ref=f5e872]
+                  - generic [ref=f5e873]:
+                    - generic [ref=f5e874]:
+                      - generic [ref=f5e875]: Title
+                      - combobox [ref=f5e876] [cursor=pointer]:
+                        - option "Select" [selected]
+                        - option "Mr."
+                        - option "Mrs."
+                        - option "Ms."
+                        - option "Dr."
+                        - option "Mx."
+                    - generic [ref=f5e877]:
+                      - generic [ref=f5e878]: Preferred Name
+                      - textbox [ref=f5e879]
+                    - generic [ref=f5e880]:
+                      - generic [ref=f5e881]: Pronouns
+                      - combobox [ref=f5e882] [cursor=pointer]:
+                        - option "Please Select" [selected]
+                        - option "He/Him"
+                        - option "She/Her"
+                        - option "They/Them"
+                - generic [ref=f5e883]:
+                  - heading "Address & Location" [level=3] [ref=f5e884]
+                  - generic [ref=f5e885]:
+                    - generic [ref=f5e886]:
+                      - generic [ref=f5e887]: Address Line 1 *
+                      - textbox [ref=f5e888]
+                    - generic [ref=f5e889]:
+                      - generic [ref=f5e890]: Address Line 2
+                      - textbox [ref=f5e891]
+                    - generic [ref=f5e892]:
+                      - generic [ref=f5e893]:
+                        - generic [ref=f5e894]: City
+                        - textbox [ref=f5e895]
+                      - generic [ref=f5e896]:
+                        - generic [ref=f5e897]: State
+                        - combobox [ref=f5e898] [cursor=pointer]:
+                          - option "Select State" [selected]
+                          - option "AL - Alabama"
+                          - option "AK - Alaska"
+                          - option "AZ - Arizona"
+                          - option "AR - Arkansas"
+                          - option "CA - California"
+                          - option "CO - Colorado"
+                          - option "CT - Connecticut"
+                          - option "DE - Delaware"
+                          - option "DC - District of Columbia"
+                          - option "FL - Florida"
+                          - option "GA - Georgia"
+                          - option "HI - Hawaii"
+                          - option "ID - Idaho"
+                          - option "IL - Illinois"
+                          - option "IN - Indiana"
+                          - option "IA - Iowa"
+                          - option "KS - Kansas"
+                          - option "KY - Kentucky"
+                          - option "LA - Louisiana"
+                          - option "ME - Maine"
+                          - option "MD - Maryland"
+                          - option "MA - Massachusetts"
+                          - option "MI - Michigan"
+                          - option "MN - Minnesota"
+                          - option "MS - Mississippi"
+                          - option "MO - Missouri"
+                          - option "MT - Montana"
+                          - option "NE - Nebraska"
+                          - option "NV - Nevada"
+                          - option "NH - New Hampshire"
+                          - option "NJ - New Jersey"
+                          - option "NM - New Mexico"
+                          - option "NY - New York"
+                          - option "NC - North Carolina"
+                          - option "ND - North Dakota"
+                          - option "OH - Ohio"
+                          - option "OK - Oklahoma"
+                          - option "OR - Oregon"
+                          - option "PA - Pennsylvania"
+                          - option "RI - Rhode Island"
+                          - option "SC - South Carolina"
+                          - option "SD - South Dakota"
+                          - option "TN - Tennessee"
+                          - option "TX - Texas"
+                          - option "UT - Utah"
+                          - option "VT - Vermont"
+                          - option "VA - Virginia"
+                          - option "WA - Washington"
+                          - option "WV - West Virginia"
+                          - option "WI - Wisconsin"
+                          - option "WY - Wyoming"
+                      - generic [ref=f5e899]:
+                        - generic [ref=f5e900]: Zip Code
+                        - textbox [disabled] [ref=f5e901]
+                - generic [ref=f5e902]:
+                  - heading "Contact Information" [level=3] [ref=f5e903]
+                  - generic [ref=f5e904]:
+                    - generic [ref=f5e905]:
+                      - generic [ref=f5e906]: Home Phone
+                      - textbox "(XXX) XXX-XXXX" [ref=f5e907]
+                    - generic [ref=f5e908]:
+                      - generic [ref=f5e909]: Cell Phone
+                      - textbox "(XXX) XXX-XXXX" [ref=f5e910]
+                    - generic [ref=f5e911]:
+                      - generic [ref=f5e912]: Work Phone
+                      - textbox "(XXX) XXX-XXXX" [ref=f5e913]
+                    - generic [ref=f5e914]:
+                      - generic [ref=f5e915]: Email
+                      - textbox "email@example.com" [ref=f5e916]
+                    - generic [ref=f5e917]:
+                      - generic [ref=f5e918]: Preferred Contact
+                      - combobox [ref=f5e919] [cursor=pointer]:
+                        - option "No Preference" [selected]
+                        - option "Home Phone"
+                        - option "Cell Phone"
+                        - option "Work Phone"
+                        - option "Email"
+                - generic [ref=f5e920]:
+                  - generic [ref=f5e921]:
+                    - heading "Demographics" [level=3] [ref=f5e922]
+                    - generic [ref=f5e923]:
+                      - generic [ref=f5e924]:
+                        - generic [ref=f5e925]: Marital Status
+                        - combobox [ref=f5e926] [cursor=pointer]:
+                          - option "Single" [selected]
+                          - option "Married"
+                          - option "Divorced"
+                          - option "Widowed"
+                          - option "Separated"
+                      - generic [ref=f5e927]:
+                        - generic [ref=f5e928]: Sex *
+                        - combobox [ref=f5e929] [cursor=pointer]:
+                          - option "Select" [selected]
+                          - option "Male"
+                          - option "Female"
+                          - option "Other"
+                          - option "Unknown"
+                  - generic [ref=f5e930]:
+                    - heading "Health Care Guardian" [level=3] [ref=f5e931]
+                    - generic [ref=f5e932]:
+                      - generic [ref=f5e933]:
+                        - generic [ref=f5e934]: Guardian Name
+                        - textbox [ref=f5e935]
+                      - generic [ref=f5e936]:
+                        - generic [ref=f5e937]: Guardian Phone
+                        - textbox [ref=f5e938]
+                - generic [ref=f5e939]:
+                  - generic [ref=f5e940]:
+                    - heading "Patient Status" [level=3] [ref=f5e941]
+                    - generic [ref=f5e942]:
+                      - generic [ref=f5e943] [cursor=pointer]:
+                        - checkbox "Active" [checked] [ref=f5e944]
+                        - generic [ref=f5e945]: Active
+                      - generic [ref=f5e946] [cursor=pointer]:
+                        - checkbox "Assign Benefits to Patient" [disabled] [ref=f5e947]
+                        - generic [ref=f5e948]: Assign Benefits to Patient
+                      - generic [ref=f5e949] [cursor=pointer]:
+                        - checkbox "HIPAA Agreement" [checked] [ref=f5e950]
+                        - generic [ref=f5e951]: HIPAA Agreement
+                      - generic [ref=f5e952] [cursor=pointer]:
+                        - checkbox "No Correspondence" [ref=f5e953]
+                        - generic [ref=f5e954]: No Correspondence
+                      - generic [ref=f5e955] [cursor=pointer]:
+                        - checkbox "No Auto Email" [ref=f5e956]
+                        - generic [ref=f5e957]: No Auto Email
+                      - generic [ref=f5e958] [cursor=pointer]:
+                        - checkbox "No Auto SMS" [ref=f5e959]
+                        - generic [ref=f5e960]: No Auto SMS
+                      - generic [ref=f5e961] [cursor=pointer]:
+                        - checkbox "Add Patient to Quick-Fill List" [ref=f5e962]
+                        - generic [ref=f5e963]: Add Patient to Quick-Fill List
+                  - generic [ref=f5e964]:
+                    - heading "Coverage Type" [level=3] [ref=f5e965]
+                    - group [ref=f5e966]:
+                      - generic [ref=f5e967] [cursor=pointer]:
+                        - checkbox "No Coverage" [checked] [ref=f5e968]
+                        - generic [ref=f5e969]: No Coverage
+                      - generic [ref=f5e970] [cursor=pointer]:
+                        - checkbox "Primary Dental" [ref=f5e971]
+                        - generic [ref=f5e972]: Primary Dental
+                      - generic [ref=f5e973] [cursor=pointer]:
+                        - checkbox "Secondary Dental" [ref=f5e974]
+                        - generic [ref=f5e975]: Secondary Dental
+                      - generic [ref=f5e976] [cursor=pointer]:
+                        - checkbox "Primary Medical" [ref=f5e977]
+                        - generic [ref=f5e978]: Primary Medical
+                      - generic [ref=f5e979] [cursor=pointer]:
+                        - checkbox "Secondary Medical" [ref=f5e980]
+                        - generic [ref=f5e981]: Secondary Medical
+                - generic [ref=f5e982]:
+                  - heading "Office & Provider" [level=3] [ref=f5e983]
+                  - generic [ref=f5e984]:
+                    - generic [ref=f5e985]:
+                      - generic [ref=f5e986]: Office
+                      - textbox "Set by the office selector in the top navigation" [ref=f5e987]: Excel Dental of Wexford [2622]
+                      - paragraph [ref=f5e988]: From the office selected in the top bar.
+                    - generic [ref=f5e989]:
+                      - generic [ref=f5e990]: Fee Schedule
+                      - combobox [ref=f5e993] [cursor=pointer]:
+                        - option "Select Fee Schedule"
+                        - option "UPMC Medicare Plans - Excel"
+                        - option "UPMC For You Medicaid New"
+                        - option "UPMC FOR YOU Medicaid"
+                        - option "UPMC FOR LIFE Complete Care."
+                        - option "UPMC Commercial PPO - Excel"
+                        - option "UNITED HEALTH CARE HAMILTON PPO"
+                        - option "United Concordia PPO Plans - Excel" [selected]
+                        - option "United Concordia Military Plans - Excel"
+                        - option "UNITED CONCORDIA HAMILTON PPO"
+                        - option "UCR -Excel Dental"
+                        - option "UCB-50"
+                        - option "Test UN"
+                        - option "testst"
+                        - option "Testing Fee schedule with Insurance"
+                        - option "TESTING FEE SCHEDULE"
+                        - option "testing 2"
+                        - option "testing"
+                        - option "Test"
+                        - option "Test"
+                        - option "rest"
+                        - option "PRINCIPAL HAMILTON PPO"
+                        - option "PPO_UPMC_20150709"
+                        - option "PPO_UNITED_CONCORDIA_PARNET_REG_20_20150707"
+                        - option "PPO_GUARDIAN_PREFERRED_2137G_20150710"
+                        - option "PPO_DENTEMAX_GP_SCHEDULE_20150714"
+                        - option "PPO_DELTA_DENTAL_PPO_PARC62_20150706"
+                        - option "PPO_CONNECTION_DENTAL_20150710"
+                        - option "PPO_CIGNA_Z185_2015710"
+                        - option "PPO_CAREINGTON_CARE_CI_20150714"
+                        - option "PPO_ASSURANT_20150710"
+                        - option "PPO_AETNA_908_20150710"
+                        - option "MET LIFE HAMILTON"
+                        - option "Highmark (only WS)"
+                        - option "Highmark New"
+                        - option "HDC-PPO-DELTA DENTAL HAMILTON"
+                        - option "GUARDIAN HAMILTON PPO"
+                        - option "GEHA - Connection Dental"
+                        - option "EXAMPLE -- PPO - Assign To Carrier (SAMPLE)"
+                        - option "EXAMPLE -- Medicaid - Assign To Plan (SAMPLE)"
+                        - option "EXAMPLE -- HMO - Assign To Plan (SAMPLE)"
+                        - option "DISC_CAREINGTON_CARE_500_SERIES_501_20150714"
+                        - option "DELTA DENTAL PREMIER HAMILTON"
+                        - option "Delta Dental Premier - Excel"
+                        - option "CP-50"
+                        - option "CP-40"
+                        - option "CIGNA PPO HAMILTON"
+                        - option "check"
+                    - generic [ref=f5e994]:
+                      - generic [ref=f5e995]: Preferred Provider *
+                      - combobox [ref=f5e996] [cursor=pointer]:
+                        - option "Select Provider" [selected]
+                        - option "Dhileep Jinna (2622)"
+                        - option "DHILEEP JINNA (DJ2704)"
+                        - option "Swati Surapaneni, DMD (12034)"
+                        - option "Test (TES12)"
+                    - generic [ref=f5e997]:
+                      - generic [ref=f5e998]: Preferred Hygienist
+                      - combobox [ref=f5e999] [cursor=pointer]:
+                        - option "None" [selected]
+                        - option "Glaspell, Kristin (GKHYG)"
+                - generic [ref=f5e1000]:
+                  - heading "Referral Information" [level=3] [ref=f5e1001]
+                  - generic [ref=f5e1002]:
+                    - generic [ref=f5e1003]:
+                      - generic [ref=f5e1004]: Referral Type *
+                      - combobox [ref=f5e1005] [cursor=pointer]:
+                        - option "Select" [selected]
+                        - option "Existing Patient"
+                        - option "Doctor"
+                        - option "Insurance"
+                        - option "Online"
+                        - option "Walk-in"
+                        - option "Other"
+                    - generic [ref=f5e1006]:
+                      - generic [ref=f5e1007]: Referred By
+                      - textbox [ref=f5e1009]
+                    - generic [ref=f5e1013]:
+                      - generic [ref=f5e1014]: Referred To
+                      - combobox [ref=f5e1015] [cursor=pointer]:
+                        - option "No referral targets set up" [selected]
+                    - generic [ref=f5e1016]:
+                      - generic [ref=f5e1017]: Referral To Date
+                      - textbox [ref=f5e1018]
+                - generic [ref=f5e1019]:
+                  - generic [ref=f5e1020]:
+                    - heading "Responsible Party Relationship" [level=3] [ref=f5e1021]
+                    - generic [ref=f5e1022]:
+                      - generic [ref=f5e1023]: Rel. to Resp
+                      - combobox [ref=f5e1024] [cursor=pointer]:
+                        - option "Please Select" [selected]
+                        - option "Self"
+                        - option "Spouse"
+                        - option "Parent"
+                        - option "Guardian"
+                        - option "Child"
+                        - option "Dependent"
+                        - option "Other"
+                  - generic [ref=f5e1025]:
+                    - heading "Social Security Number" [level=3] [ref=f5e1026]
+                    - generic [ref=f5e1027]:
+                      - generic [ref=f5e1028]: SSN
+                      - textbox "XXX-XX-XXXX" [ref=f5e1029]
+                - generic [ref=f5e1030]:
+                  - heading "Additional Identification" [level=3] [ref=f5e1031]
+                  - generic [ref=f5e1032]:
+                    - generic [ref=f5e1033]:
+                      - generic [ref=f5e1034]: Chart No
+                      - textbox [ref=f5e1035]
+                    - generic [ref=f5e1036]:
+                      - generic [ref=f5e1037]: Driver License
+                      - textbox [ref=f5e1038]
+                    - generic [ref=f5e1039]:
+                      - generic [ref=f5e1040]: Medi ID
+                      - textbox [ref=f5e1041]
+                  - generic [ref=f5e1043]:
+                    - generic [ref=f5e1044]: Student
+                    - combobox [ref=f5e1045] [cursor=pointer]:
+                      - option "No" [selected]
+                      - option "Part-time"
+                      - option "Full-time"
+                - generic [ref=f5e1046]:
+                  - heading "Notes" [level=3] [ref=f5e1047]
+                  - generic [ref=f5e1048]:
+                    - generic [ref=f5e1049]:
+                      - generic [ref=f5e1050]:
+                        - generic [ref=f5e1051]: Patient Notes
+                        - generic [ref=f5e1052]:
+                          - button "Date Stamp" [ref=f5e1053]
+                          - generic [ref=f5e1054]: 0/1000
+                      - textbox [ref=f5e1055]
+                    - generic [ref=f5e1056]:
+                      - generic [ref=f5e1057]:
+                        - generic [ref=f5e1058]: HIPAA Information Sharing
+                        - generic [ref=f5e1059]:
+                          - button "Date Stamp" [ref=f5e1060]
+                          - generic [ref=f5e1061]: 0/1000
+                      - textbox [ref=f5e1062]
+                - generic [ref=f5e1063]:
+                  - heading "Starting Balances" [level=3] [ref=f5e1064]
+                  - generic [ref=f5e1065]:
+                    - generic [ref=f5e1066]:
+                      - generic [ref=f5e1067]: Current
+                      - textbox [ref=f5e1068]: "0.00"
+                    - generic [ref=f5e1069]:
+                      - generic [ref=f5e1070]: Over 30
+                      - textbox [ref=f5e1071]: "0.00"
+                    - generic [ref=f5e1072]:
+                      - generic [ref=f5e1073]: Over 60
+                      - textbox [ref=f5e1074]: "0.00"
+                    - generic [ref=f5e1075]:
+                      - generic [ref=f5e1076]: Over 90
+                      - textbox [ref=f5e1077]: "0.00"
+                    - generic [ref=f5e1078]:
+                      - generic [ref=f5e1079]: Over 120
+                      - textbox [ref=f5e1080]: "0.00"
+            - generic [ref=f5e838]:
+              - heading "Patient Type" [level=3] [ref=f5e839]
+              - generic [ref=f5e840]:
+                - generic [ref=f5e841] [cursor=pointer]:
+                  - checkbox "CH – Child" [ref=f5e842]
+                  - generic [ref=f5e843]: CH – Child
+                - generic [ref=f5e844] [cursor=pointer]:
+                  - checkbox "CP – Collection Problem, See Notes" [ref=f5e845]
+                  - generic [ref=f5e846]: CP – Collection Problem, See Notes
+                - generic [ref=f5e847] [cursor=pointer]:
+                  - checkbox "EF – Employee & Family" [ref=f5e848]
+                  - generic [ref=f5e849]: EF – Employee & Family
+                - generic [ref=f5e850] [cursor=pointer]:
+                  - checkbox "OR – Ortho Patient" [ref=f5e851]
+                  - generic [ref=f5e852]: OR – Ortho Patient
+                - generic [ref=f5e853] [cursor=pointer]:
+                  - checkbox "SN – Short Notice Appointment" [ref=f5e854]
+                  - generic [ref=f5e855]: SN – Short Notice Appointment
+                - generic [ref=f5e856] [cursor=pointer]:
+                  - checkbox "SR – Senior Citizen" [ref=f5e857]
+                  - generic [ref=f5e858]: SR – Senior Citizen
+                - generic [ref=f5e859] [cursor=pointer]:
+                  - checkbox "SS – Spanish Speaking" [ref=f5e860]
+                  - generic [ref=f5e861]: SS – Spanish Speaking
+                - generic [ref=f5e862] [cursor=pointer]:
+                  - checkbox "UP – Update Information" [ref=f5e863]
+                  - generic [ref=f5e864]: UP – Update Information
+          - generic [ref=f5e866]:
+            - button "Cancel" [ref=f5e867]
+            - button "Quick Save" [ref=f5e868]
+            - button "Continue >>" [ref=f5e869]
+    - complementary [aria-hidden]
+  - region "Notifications alt+T"

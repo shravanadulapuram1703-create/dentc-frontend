@@ -274,7 +274,7 @@ const SmsComposer = forwardRef<ComposerHandle, SmsComposerProps>(function SmsCom
   const canCompose = phones.length > 0 || !!email?.address;
 
   const sendLabel =
-    capability === "twilio" ? "Send" : capability === "simulated" ? "Send (demo)" : capability === "log_only" ? "Log only" : "Send";
+    capability === "simulated" ? "Send (demo)" : capability === "log_only" || capability === "no_gateway" ? "Log only" : "Send";
 
   return (
     <div className={cn("flex flex-col gap-2 bg-white", !compact && "border-t border-slate-200 px-4 py-3")}>
@@ -443,7 +443,7 @@ const SmsComposer = forwardRef<ComposerHandle, SmsComposerProps>(function SmsCom
                       </span>
                       <span className="min-w-0">
                         <span className="block text-xs font-semibold text-slate-800">
-                          Text message (SMS){capability === "log_only" ? " · log only" : capability === "simulated" ? " · demo" : ""}
+                          Text message (SMS){capability === "log_only" || capability === "no_gateway" ? " · log only" : capability === "simulated" ? " · demo" : ""}
                         </span>
                         <span className="block truncate text-[11px] text-slate-500">
                           {smsReason ?? phones.find((p) => p.value === phone)?.display ?? phone}

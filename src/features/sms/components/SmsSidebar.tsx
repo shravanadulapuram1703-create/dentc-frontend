@@ -163,15 +163,23 @@ export default function SmsSidebar({
       <div className="border-b border-slate-200 p-3">
         <p className="mb-1.5 flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
           <MessageSquareReply className="h-3 w-3" /> Patient replies we act on
+          <span className="ml-auto rounded-full bg-emerald-100 px-1.5 py-px text-[9px] font-bold tracking-normal text-emerald-700">AUTO</span>
         </p>
         <div className="grid grid-cols-[44px_1fr] gap-x-2 gap-y-1 px-1 text-[11px]">
           <span className="rounded bg-emerald-100 px-1.5 text-center font-bold text-emerald-800">YES</span>
           <span className="text-slate-600">Confirms the appointment</span>
           <span className="rounded bg-amber-100 px-1.5 text-center font-bold text-amber-800">NO</span>
           <span className="text-slate-600">Declines — cancel + call list</span>
+          <span className="rounded bg-amber-50 px-1.5 text-center font-bold text-amber-700">R</span>
+          <span className="text-slate-600">Reschedule — call list</span>
           <span className="rounded bg-red-100 px-1.5 text-center font-bold text-red-800">STOP</span>
           <span className="text-slate-600">Opts out of all texts</span>
+          <span className="rounded bg-slate-100 px-1.5 text-center font-bold text-slate-700">START</span>
+          <span className="text-slate-600">Opts back in</span>
         </div>
+        <p className="mt-1.5 px-1 text-[10px] leading-snug text-slate-400">
+          Applied automatically to replies linked to an upcoming appointment. Anything else is flagged for staff.
+        </p>
       </div>
 
       {/* Upcoming appointments → quick actions */}

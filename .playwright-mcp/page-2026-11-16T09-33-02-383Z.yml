@@ -1,0 +1,28 @@
+- generic [ref=e2]:
+  - generic [ref=e5]:
+    - generic [ref=e6]:
+      - heading "Reckon Dental PMS" [level=1] [ref=e10]
+      - paragraph [ref=e11]: Sign in to your account
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - generic [ref=e14]:
+          - generic [ref=e15]: Username or Email Address
+          - textbox "Username or Email Address" [ref=e21]:
+            - /placeholder: Enter username or email
+        - generic [ref=e22]:
+          - generic [ref=e23]: Password
+          - generic [ref=e24]:
+            - textbox "Password" [ref=e29]:
+              - /placeholder: Enter your password
+            - button "Show password" [ref=e30]
+        - generic [ref=e34]:
+          - generic [ref=e35] [cursor=pointer]:
+            - checkbox "Remember me" [ref=e36]
+            - generic [ref=e37]: Remember me
+          - button "Forgot password?" [ref=e38]
+        - button "Sign In" [ref=e39]
+      - generic [ref=e43]:
+        - paragraph [ref=e44]: Migrating from the legacy system?
+        - button "Activate Legacy Account" [ref=e45]
+    - paragraph [ref=e50]: Reckon Dental PMS · Secure & HIPAA Compliant
+  - region "Notifications alt+T"
