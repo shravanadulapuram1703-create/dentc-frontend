@@ -1,66 +1,98 @@
 // Real transport: wraps the generated Orval client for `/api/v1/sms-messages`
-// and the (pending) Twilio send gateway.
+// and the backend's RingCentral SMS gateway.
 //
-// Send path:
-//   1. POST /api/v1/sms/send  { patient_id, office_id, appointment_id, to_phone,
-//                               body, message_type, client_id }
-//      → backend calls Twilio, persists the sms_messages row with the Twilio
-//        SID + status, returns SmsMessageRead.               (gap SMS-1)
-//   2. If that route is missing (404/405) we fall back to writing the log row
-//      ourselves with `send_status: "queued"` so the practice's intent is
-//      recorded and the screen keeps working. The banner tells the user the
-//      gateway isn't deployed. Once SMS-1 ships, step 2 never runs.
+// Gateway state comes from `GET /api/v1/sms/gateway` (never a probe of the
+// send route):
+//   - mode "live"     → RingCentral is configured; `POST /sms/send` really sends.
+//   - mode "log_only" → RingCentral isn't configured on the server; `POST /sms/send`
+//                       still runs consent / quiet-hours / idempotency checks and
+//                       persists the row as `queued`.
+//   - 404             → an older backend without the gateway routes; the client
+//                       writes the log row itself so the intent isn't lost.
+// `subscription.status` says whether replies and delivery receipts can arrive
+// (the RingCentral webhook subscription, RC-BE-1/2).
 //
 // Inbound replies + delivery status updates arrive ONLY through the backend's
-// Twilio webhooks (gaps SMS-2/SMS-3); the UI polls the list to pick them up.
+// RingCentral webhook; the UI polls the list to pick them up.
 
 import { isAxiosError } from "axios";
-import api from "@/services/api";
 import {
   createSmsMessage,
+  getSmsGatewayStatus,
   listSmsMessages,
+  sendSms,
   updateSmsMessage,
 } from "@/api/generated/endpoints/communications/communications";
-import type { SmsMessageRead } from "@/api/generated/model";
-import type { SmsSendCapability, SmsSendInput, SmsTransport } from "./types";
-
-/** Gateway route the backend is expected to expose (SMS-1). */
-export const SMS_SEND_PATH = "/api/v1/sms/send";
+import type { SmsGatewayStatus, SmsMessageRead } from "@/api/generated/model";
+import {
+  UNKNOWN_GATEWAY,
+  type SmsGatewayInfo,
+  type SmsSendCapability,
+  type SmsSendInput,
+  type SmsTransport,
+  type SmsWebhookStatus,
+} from "./types";
 
 const PAGE_SIZE = 200; // backend max
 const MAX_PAGES = 10; // 2,000 texts per patient is far beyond any real thread
 
-let capability: SmsSendCapability = "unknown";
-let probe: Promise<SmsSendCapability> | null = null;
+const WEBHOOK_STATUSES: readonly SmsWebhookStatus[] = [
+  "active",
+  "missing",
+  "outdated",
+  "expired",
+  "error",
+  "no_webhook_url",
+  "not_configured",
+];
 
-function probeCapability(): Promise<SmsSendCapability> {
-  if (capability !== "unknown") return Promise.resolve(capability);
-  // Share one in-flight probe between concurrent callers (both pages mount it).
-  probe ??= runProbe().finally(() => {
-    probe = null;
-  });
-  return probe;
+/** `GET /sms/gateway` → what the Messages screen needs. Exported for tests. */
+export function toGatewayInfo(status: SmsGatewayStatus): SmsGatewayInfo {
+  const capability: SmsSendCapability = status.mode === "live" ? "live" : "log_only";
+  const sub = status.subscription ?? null;
+  const raw = sub?.status ?? null;
+  return {
+    capability,
+    provider: status.provider ?? null,
+    webhook_status: raw && (WEBHOOK_STATUSES as readonly string[]).includes(raw) ? (raw as SmsWebhookStatus) : null,
+    last_event_at: sub?.last_event_at ?? null,
+    webhook_error: sub?.last_error ?? null,
+  };
 }
 
-async function runProbe(): Promise<SmsSendCapability> {
+let gateway: SmsGatewayInfo | null = null;
+let inflight: Promise<SmsGatewayInfo> | null = null;
+
+function loadGateway(): Promise<SmsGatewayInfo> {
+  if (gateway) return Promise.resolve(gateway);
+  // Share one in-flight request between concurrent callers (both pages mount it).
+  inflight ??= fetchGateway().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+async function fetchGateway(): Promise<SmsGatewayInfo> {
   try {
-    // GET on a POST-only FastAPI route is side-effect free: 405 when the route
-    // exists, 404 when it doesn't. (Never probe with POST — an empty body
-    // could be persisted by a lenient handler.)
-    await api.get(SMS_SEND_PATH);
-    capability = "twilio";
+    gateway = toGatewayInfo(await getSmsGatewayStatus());
   } catch (err) {
     const status = isAxiosError(err) ? err.response?.status : undefined;
-    capability = status === 404 ? "log_only" : "twilio";
+    // 404 = no gateway routes on this backend. Anything else (network, 5xx) is
+    // transient: report unknown and let the next refetch try again.
+    if (status === 404) gateway = { ...UNKNOWN_GATEWAY, capability: "no_gateway" };
+    else return UNKNOWN_GATEWAY;
   }
-  return capability;
+  return gateway;
 }
 
 export class ApiSmsTransport implements SmsTransport {
   readonly mode = "api" as const;
 
-  getSendCapability(): Promise<SmsSendCapability> {
-    return probeCapability();
+  getGateway(): Promise<SmsGatewayInfo> {
+    // Re-read on every call (the hook decides how often) so a server that just
+    // got RingCentral configured, or a webhook that recovered, shows up.
+    gateway = null;
+    return loadGateway();
   }
 
   async listForPatient(patient_id: number): Promise<SmsMessageRead[]> {
@@ -80,10 +112,10 @@ export class ApiSmsTransport implements SmsTransport {
   }
 
   async send(input: SmsSendInput): Promise<SmsMessageRead> {
-    const cap = await probeCapability();
-    if (cap === "twilio") {
+    const { capability } = await loadGateway();
+    if (capability !== "no_gateway") {
       try {
-        const { data } = await api.post<SmsMessageRead>(SMS_SEND_PATH, {
+        return await sendSms({
           patient_id: input.patient_id,
           office_id: input.office_id,
           appointment_id: input.appointment_id ?? null,
@@ -92,14 +124,13 @@ export class ApiSmsTransport implements SmsTransport {
           message_type: input.message_type,
           client_id: input.client_id,
         });
-        return data;
       } catch (err) {
         const status = isAxiosError(err) ? err.response?.status : undefined;
         if (status !== 404 && status !== 405) throw err;
-        capability = "log_only";
+        gateway = { ...UNKNOWN_GATEWAY, capability: "no_gateway" };
       }
     }
-    // Gateway not deployed — record the intent in the log so it isn't lost.
+    // No gateway on this backend — record the intent in the log so it isn't lost.
     return createSmsMessage({
       patient_id: input.patient_id,
       office_id: input.office_id,

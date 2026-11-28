@@ -1,0 +1,35 @@
+- generic [ref=f2e2]:
+  - generic [ref=f2e3]:
+    - generic [ref=f2e4]:
+      - generic [ref=f2e5]:
+        - generic [ref=f2e6]:
+          - generic [ref=f2e12] [cursor=pointer]:
+            - heading "Reckon Dental" [level=1] [ref=f2e13]
+            - paragraph [ref=f2e14]: Practice Management System
+          - generic [ref=f2e15]:
+            - 'button "Time clock: clocked out" [ref=f2e17]'
+            - button "Open messages" [ref=f2e22]
+            - button "Report an issue" [ref=f2e25]
+            - button "AppointNow booking requests" [ref=f2e35]
+            - button "Organization Test Dental Group" [ref=f2e40]:
+              - generic [ref=f2e45]:
+                - generic [ref=f2e46]: Organization
+                - generic [ref=f2e47]: Test Dental Group
+            - button "Office Excel Dental of Wexford" [ref=f2e51]:
+              - generic [ref=f2e56]:
+                - generic [ref=f2e57]: Office
+                - generic [ref=f2e58]: Excel Dental of Wexford
+        - generic [ref=f2e61]:
+          - button "Scheduler" [ref=f2e62]
+          - button "Patient" [ref=f2e66]
+          - button "Transactions" [ref=f2e75]
+          - button "Charting" [ref=f2e81]
+          - button "Reports" [ref=f2e88]
+          - button "Utilities" [ref=f2e94]
+          - button "Setup" [ref=f2e100]
+          - button "Help" [ref=f2e107]
+          - button "My Page" [ref=f2e113]
+          - button "Logout" [ref=f2e117]
+      - paragraph [ref=f2e126]: Loading patient...
+    - complementary [aria-hidden]
+  - region "Notifications alt+T"

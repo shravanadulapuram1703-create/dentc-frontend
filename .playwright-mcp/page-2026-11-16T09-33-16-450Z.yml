@@ -1,0 +1,31 @@
+- generic [ref=f1e2]:
+  - generic [ref=f1e3]:
+    - generic [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - generic [ref=f1e6]:
+          - generic [ref=f1e12] [cursor=pointer]:
+            - heading "Reckon Dental" [level=1] [ref=f1e13]
+            - paragraph [ref=f1e14]: Practice Management System
+          - generic [ref=f1e15]:
+            - button "Open messages" [ref=f1e16]
+            - button "Report an issue" [ref=f1e19]
+            - button "AppointNow booking requests" [ref=f1e29]
+            - button "Organization" [ref=f1e34]
+            - button "Office Select Office" [ref=f1e44]:
+              - generic [ref=f1e49]:
+                - generic [ref=f1e50]: Office
+                - generic [ref=f1e51]: Select Office
+        - generic [ref=f1e54]:
+          - button "Scheduler" [ref=f1e55]
+          - button "Patient" [ref=f1e59]
+          - button "Transactions" [ref=f1e68]
+          - button "Charting" [ref=f1e74]
+          - button "Reports" [ref=f1e81]
+          - button "Utilities" [ref=f1e87]
+          - button "Setup" [ref=f1e93]
+          - button "Help" [ref=f1e100]
+          - button "My Page" [ref=f1e106]
+          - button "Logout" [ref=f1e110]
+      - paragraph [ref=f1e119]: Loading patient...
+    - complementary [aria-hidden]
+  - region "Notifications alt+T"

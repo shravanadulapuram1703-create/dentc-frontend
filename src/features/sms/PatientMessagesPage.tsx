@@ -2,7 +2,7 @@
 // (/patient/:id/messages). Replaces the separate "Messages" + "SMS/Email" tabs.
 //
 // Three panes: contact/filters/appointments rail · message history (text +
-// e-mail, NEWEST FIRST) with the composer under it · details pane for the
+// e-mail, messenger order: newest at the bottom) with the composer under it · details pane for the
 // selected text. The composer's Send asks "Text message (SMS)" or "Email".
 // Backed by /api/v1/sms-messages (usePatientSms) and /api/v1/email-messages +
 // /api/v1/email/send (usePatientEmail).
@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { CheckCheck, FlaskConical, Mail, MessageCircle, MessageSquare, RefreshCw, Search, ServerOff, TableProperties } from "lucide-react";
+import { CheckCheck, FlaskConical, Mail, MessageCircle, MessageSquare, RefreshCw, Search, TableProperties } from "lucide-react";
 import { cn } from "@/components/ui/utils";
 import { usePatientOffice } from "@/features/office-scope";
 import { applyFilter, type SmsFilter } from "./smsModel";
@@ -26,6 +26,8 @@ import { buildHistory, type HistoryItem } from "./messageHistory";
 import SmsComposer, { type ComposerHandle, type ComposerSubmit, type EmailComposerSubmit } from "./components/SmsComposer";
 import SmsDetailsPanel from "./components/SmsDetailsPanel";
 import SmsModeBanner from "./components/SmsModeBanner";
+import { latestConsentKey, replyOutcome, type OutcomeContext } from "./replyOutcome";
+import { useAutoReplyActions } from "./hooks/useAutoReplyActions";
 
 interface OutletContext {
   patient: { id: string; name: string };
@@ -86,6 +88,23 @@ export default function PatientMessagesPage() {
     if (next.toString() !== params.toString()) setParams(next, { replace: true });
   }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // YES / NO / R / STOP / START → applied automatically (replyOutcome.ts).
+  const outcomeContext: OutcomeContext = useMemo(
+    () => ({
+      appointments: merge.appointment_states,
+      opted_out: merge.sms_opted_out,
+      latest_consent_key: latestConsentKey(sms.entries),
+    }),
+    [merge.appointment_states, merge.sms_opted_out, sms.entries],
+  );
+  useAutoReplyActions({
+    enabled: sms.mode === "api" && merge.outcome_ready && !sms.isLoading,
+    patient_id,
+    entries: sms.entries,
+    context: outcomeContext,
+  });
+  const outcomeFor = useCallback((e: Parameters<typeof replyOutcome>[0]) => replyOutcome(e, outcomeContext), [outcomeContext]);
+
   const office_id = merge.office?.id ?? office_hint;
   const email_address = merge.patient?.email?.trim() || null;
 
@@ -93,7 +112,7 @@ export default function PatientMessagesPage() {
     async (payload: ComposerSubmit) => {
       const row = await sms.send({ ...payload, office_id });
       if (row) {
-        if (sms.capability === "log_only") toast.warning("Saved to the SMS log as Queued — the Twilio gateway is not deployed yet.");
+        if (sms.capability === "log_only") toast.warning("Saved to the SMS log as Queued — the SMS gateway is in log-only mode, so it was not sent.");
         else if (sms.capability === "simulated") toast.success("Demo text sent");
         else toast.success("Text sent");
       }
@@ -182,6 +201,8 @@ export default function PatientMessagesPage() {
           </div>
 
           <div className="ml-auto flex items-center gap-1.5">
+            <SmsModeBanner mode={sms.mode} gateway={sms.gateway} emailCapability={email.capability} />
+            <span className="mx-1 h-5 w-px bg-slate-200" aria-hidden />
             {sms.stats.unread > 0 && (
               <button
                 type="button"
@@ -220,17 +241,6 @@ export default function PatientMessagesPage() {
           </div>
         </div>
 
-        <SmsModeBanner mode={sms.mode} capability={sms.capability} />
-        {email.capability === "log_only" && (
-          <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-[11px] text-amber-800">
-            <ServerOff className="h-3.5 w-3.5" />
-            <span>
-              <b>Email gateway not configured</b> — emails are saved to the log as <i>Queued</i> and will not reach the
-              patient until SendGrid is set up on the server.
-            </span>
-          </div>
-        )}
-
         {/* Body */}
         <div className="flex min-h-0 flex-1">
           <SmsSidebar
@@ -245,10 +255,8 @@ export default function PatientMessagesPage() {
           />
 
           <section className="flex min-w-0 flex-1 flex-col bg-[#F7F9FC]">
-            <div className="flex items-center gap-2 border-b border-slate-200 bg-white/70 px-4 py-1.5 text-[11px] text-slate-500">
-              <span className="font-semibold uppercase tracking-wide">Message history</span>
-              <span>· newest first</span>
-              {(filter !== "all" || search || channel !== "all") && (
+            {(filter !== "all" || search || channel !== "all") && (
+            <div className="flex items-center gap-2 border-b border-slate-200 bg-blue-50/60 px-4 py-1.5 text-[11px] text-slate-500">
                 <>
                   <span className="text-blue-800">
                     · showing {history.length} of {total}
@@ -265,8 +273,8 @@ export default function PatientMessagesPage() {
                     Clear
                   </button>
                 </>
-              )}
             </div>
+            )}
             <div className="flex min-h-0 flex-1 flex-col">
               {sms.error || email.error ? (
                 <div className="m-4 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
@@ -284,6 +292,7 @@ export default function PatientMessagesPage() {
                 }}
                 onRetry={handleRetry}
                 onDismiss={handleDismiss}
+                outcomeFor={merge.outcome_ready ? outcomeFor : undefined}
                 emptyHint={
                   filter === "all" && !search && channel === "all"
                     ? "Type a message below (or pick a template) and press Send to text or email the patient. Replies show up here automatically."
@@ -316,6 +325,7 @@ export default function PatientMessagesPage() {
               patient_id={patient_id}
               patientOptedOut={merge.sms_opted_out}
               appointments={merge.appointments}
+              appointmentStates={merge.appointment_states}
               onClose={() => setSelectedKey(null)}
               onToggleRead={(e, is_read) => {
                 if (e.row_id > 0) void sms.markRead(e.row_id, is_read);

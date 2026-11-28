@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { SmsGatewayStatusQuietHours } from './smsGatewayStatusQuietHours';
+import type { SmsSubscriptionHealth } from './smsSubscriptionHealth';
 
 export interface SmsGatewayStatus {
   configured: boolean;
@@ -17,4 +18,7 @@ export interface SmsGatewayStatus {
   messaging_service_configured: boolean;
   quiet_hours?: SmsGatewayStatusQuietHours;
   reminders_enabled?: boolean | null;
+  /** SMS provider behind the gateway */
+  provider?: string;
+  subscription?: SmsSubscriptionHealth | null;
 }

@@ -21,7 +21,7 @@ import { cn } from "@/components/ui/utils";
 import { REPLY_INTENT_LABEL, SMS_MESSAGE_TYPE_LABEL, type ReplyIntent, type SmsEntry } from "../smsModel";
 import { formatPhone } from "../phone";
 import { fmtDateTime } from "../smsFormat";
-import type { AppointmentOption } from "../hooks/useSmsMergeContext";
+import type { AppointmentOption, AppointmentState } from "../hooks/useSmsMergeContext";
 import { useReplyActions } from "../hooks/useReplyActions";
 import SmsStatusBadge from "./SmsStatusBadge";
 
@@ -29,6 +29,8 @@ interface SmsDetailsPanelProps {
   entry: SmsEntry;
   patient_id: number;
   appointments: AppointmentOption[];
+  /** Every appointment's live state (cancelled included) so a linked, cancelled visit is recognised. */
+  appointmentStates?: Map<string, AppointmentState>;
   patientOptedOut: boolean;
   onClose: () => void;
   onToggleRead: (entry: SmsEntry, is_read: boolean) => void;
@@ -48,7 +50,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 const INTENT_PANEL: Record<ReplyIntent, { tone: string; blurb: string }> = {
   confirm: { tone: "border-emerald-200 bg-emerald-50 text-emerald-900", blurb: "The patient replied YES — the appointment can be marked confirmed." },
   decline: { tone: "border-amber-200 bg-amber-50 text-amber-900", blurb: "The patient replied NO — cancel the slot and follow up from the call list." },
-  opt_out: { tone: "border-red-200 bg-red-50 text-red-900", blurb: "The patient replied STOP — Twilio blocks further texts; turn on No Auto SMS so DentC stops too." },
+  reschedule: { tone: "border-amber-200 bg-amber-50 text-amber-900", blurb: "The patient asked to reschedule — they go on the call list so the front desk can offer a new time." },
+  opt_in: { tone: "border-emerald-200 bg-emerald-50 text-emerald-900", blurb: "The patient replied START — texts to this number are allowed again." },
+  opt_out: { tone: "border-red-200 bg-red-50 text-red-900", blurb: "The patient replied STOP — the carrier blocks further texts from this number; turn on No Auto SMS so DentC stops too." },
   help: { tone: "border-sky-200 bg-sky-50 text-sky-900", blurb: "The patient asked for help — reply manually or call them." },
   other: { tone: "border-slate-200 bg-slate-50 text-slate-800", blurb: "Free-text reply — read it and respond manually." },
 };
@@ -57,6 +61,7 @@ export default function SmsDetailsPanel({
   entry,
   patient_id,
   appointments,
+  appointmentStates,
   patientOptedOut,
   onClose,
   onToggleRead,
@@ -68,9 +73,13 @@ export default function SmsDetailsPanel({
   const [confirmDecline, setConfirmDecline] = useState(false);
 
   // The reply rides on the outbound row, so it inherits that row's appointment.
-  // Fall back to the next upcoming appointment for stand-alone inbound rows.
+  // Fall back to the next upcoming appointment ONLY for stand-alone inbound rows
+  // — a linked appointment that was already cancelled must not redirect the
+  // action onto a different visit.
+  const linkedState = entry.appointment_id ? appointmentStates?.get(entry.appointment_id) ?? null : null;
   const linked = entry.appointment_id ? appointments.find((a) => a.id === entry.appointment_id) ?? null : null;
-  const target = linked ?? appointments.find((a) => a.is_upcoming) ?? null;
+  const linkedCancelled = !!linkedState?.is_cancelled;
+  const target = linkedCancelled ? null : linked ?? (entry.appointment_id && linkedState ? null : appointments.find((a) => a.is_upcoming) ?? null);
   const intent = entry.intent ?? "other";
 
   const copy = async () => {
@@ -110,9 +119,11 @@ export default function SmsDetailsPanel({
           <div className={cn("rounded-lg border p-3", INTENT_PANEL[intent].tone)}>
             <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">Response: {REPLY_INTENT_LABEL[intent]}</p>
             <p className="mt-1 text-xs leading-relaxed">{INTENT_PANEL[intent].blurb}</p>
-            {(intent === "confirm" || intent === "decline") && (
+            {(intent === "confirm" || intent === "decline" || intent === "reschedule") && (
               <p className="mt-1.5 text-[11px] opacity-80">
-                {target ? (
+                {linkedCancelled ? (
+                  "The appointment this reply answers is already cancelled."
+                ) : target ? (
                   <>
                     Appointment: <b>{target.label}</b>
                     {!linked && " (next upcoming — reply was not linked to a specific text)"}
@@ -143,6 +154,28 @@ export default function SmsDetailsPanel({
                 >
                   <CalendarX2 className="h-3.5 w-3.5" />
                   {actions.busy === "decline" ? "Cancelling…" : "Cancel appointment + call list"}
+                </button>
+              )}
+              {intent === "reschedule" && (
+                <button
+                  type="button"
+                  disabled={!target || linkedState?.add_to_call_list || actions.busy !== null}
+                  onClick={() => target && void actions.rescheduleAppointment(target.id)}
+                  className={cn(actionBtn, "bg-amber-700 text-white hover:bg-amber-800")}
+                >
+                  <CalendarX2 className="h-3.5 w-3.5" />
+                  {linkedState?.add_to_call_list ? "Already on the call list" : actions.busy === "reschedule" ? "Saving…" : "Add to call list"}
+                </button>
+              )}
+              {intent === "opt_in" && (
+                <button
+                  type="button"
+                  disabled={!patientOptedOut || actions.busy !== null}
+                  onClick={() => void actions.optInPatient()}
+                  className={cn(actionBtn, "bg-emerald-700 text-white hover:bg-emerald-800")}
+                >
+                  <BellOff className="h-3.5 w-3.5" />
+                  {!patientOptedOut ? "Texts already allowed" : actions.busy === "opt_in" ? "Saving…" : "Turn off No Auto SMS"}
                 </button>
               )}
               {intent === "opt_out" && (

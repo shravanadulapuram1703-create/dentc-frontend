@@ -1,14 +1,14 @@
-// Labelled client-side simulation of the SMS backend + Twilio.
+// Labelled client-side simulation of the SMS backend + RingCentral.
 //
 // Enabled with `VITE_SMS_BACKEND=local`. Rows persist in localStorage
 // (`dentc:sms:sim:<patient_id>`) in the exact `SmsMessageRead` shape so the
-// UI code path is identical to production. A send walks the Twilio lifecycle
+// UI code path is identical to production. A send walks the delivery lifecycle
 // (queued → sent → delivered) on timers, and confirmation-style texts get a
 // scripted patient reply so the inbound path is demonstrable offline.
 
 import type { SmsMessageRead } from "@/api/generated/model";
 import { classifyReply } from "../smsModel";
-import type { SmsSendCapability, SmsSendInput, SmsTransport } from "./types";
+import { UNKNOWN_GATEWAY, type SmsGatewayInfo, type SmsSendInput, type SmsTransport } from "./types";
 
 const KEY = (patient_id: number) => `dentc:sms:sim:${patient_id}`;
 const TENANT = 1;
@@ -47,8 +47,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class LocalSmsTransport implements SmsTransport {
   readonly mode = "local" as const;
 
-  async getSendCapability(): Promise<SmsSendCapability> {
-    return "simulated";
+  async getGateway(): Promise<SmsGatewayInfo> {
+    return { ...UNKNOWN_GATEWAY, capability: "simulated", provider: "simulation" };
   }
 
   async listForPatient(patient_id: number): Promise<SmsMessageRead[]> {
@@ -82,7 +82,7 @@ export class LocalSmsTransport implements SmsTransport {
     };
     save(input.patient_id, [...rows, row]);
 
-    // Scripted Twilio lifecycle.
+    // Scripted delivery lifecycle.
     const pid = input.patient_id;
     const id = row.id;
     const failed = /\bfail\b/i.test(input.body); // type "fail" to demo an error
@@ -130,7 +130,7 @@ export class LocalSmsTransport implements SmsTransport {
 
   async simulateInbound(patient_id: number, from_phone: string, body: string): Promise<void> {
     const rows = load(patient_id);
-    // Twilio inbound webhook → backend stores a reply-only row.
+    // Inbound webhook → backend stores a reply-only row.
     const now = new Date().toISOString();
     const intent = classifyReply(body);
     rows.push({

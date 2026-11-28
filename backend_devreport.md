@@ -1296,3 +1296,22 @@ legacy id); the id spaces collide and `resolve_responsible_party` will return an
 self-guarantor once rows exist. No Account entity, no patient-as-guarantor link, no change-guarantor endpoint,
 billing/statements per patient only. Live DB: 0 `responsible_parties` rows, 104 self-keyed patients, 31 NULL.
 Full detail + proposed schema/endpoints: `docs/patients/responsible_party_backend_devreport.md`.
+
+## RingCentral communications (RC-BE-1…20) — 2026-11-26
+Backend replaced Twilio with RingCentral for SMS (`bc6adde`), but **🔴 RC-BE-1**: the webhook subscribes to
+`/extension/~/message-store`, whose events carry only a change summary (no message `id`/`direction`/`subject`), so
+`route_webhook_event` silently drops every inbound reply and status update — use
+`/message-store/instant?type=SMS` for inbound + message-sync/GET for outbound status. **🔴 RC-BE-2**:
+`ensure_subscription()` is never invoked. **🔴 RC-BE-3**: add `deliveryMode.verificationToken` and check the
+`Verification-Token` header on every delivery. 🟠 Redis-shared token (RC ~5 parallel sessions, Auth 5/min), SMS-number
+validation (`SmsSender` + campaign `Confirmed`), per-tenant RC connections, consent sync, real 10DLC status. Voice
+(call log, screen-pop lookup), fax and HV SMS are new. Full plan: `docs/ringcentral/RINGCENTRAL_INTEGRATION_PLAN.md`.
+
+## SMS automatic reply actions (SMS-AUTO-1…7) — 2026-11-28
+**🔴 SMS-AUTO-1**: the RingCentral webhook classifies a patient's `NO` as `cancel` but only sets `needs_attention` —
+the appointment is never cancelled / put on the call list (YES, R, STOP, START are applied). 🟠 no `action_taken`
+/`action_taken_at`/`action_error` on `sms_messages` (UI infers outcomes); 🟠 YES/NO to a text without `appointment_id`
+are never actioned (fall back to the single upcoming appointment); 🟡 `reply_intent` enum undocumented
+(`stop/start/cancel/reschedule` vs `opt_out/decline`), keyword lists differ, `"Confirmed"` vs `"confirmed"` casing,
+no practice-wide push. Frontend stopgap `useAutoReplyActions.ts` applies them from the patient Messages screen.
+Detail: `docs/sms/SMS_BACKEND_DEVREPORT.md` §5.
