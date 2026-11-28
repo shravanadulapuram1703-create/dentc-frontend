@@ -143,3 +143,40 @@ Entry format:
   direct dependency; intro notes the spike update.
 - §10.2: outcome summary with a link to `spikes/S-1_library_spike.md`.
 - Checks: `python -I tools/collect_work_items.py .` -> 825 items, 19 known problems (unchanged).
+
+## 2026-11-26 - S3 - Definition, validate, thin security (backend)
+- Repo / branch: BE / not committed (on top of 28d21ce; suggested branch `reports/s3-definition-validate`)
+- Items done (thin parts of 10 §3.1): ENG-03, ENG-04, ENG-05, ENG-06, ENG-07, ENG-19, FLT-01 (office_scope,
+  date_range, enum), FLT-04, SEC-01 (daily family), SEC-03, SEC-04, SEC-05
+  - ENG-03/04: `app/reports/definitions/schema.py` (frozen dataclasses, serialiser, canonical JSON,
+    `definition_hash`; server-only fields never served), `app/reports/registry.py` (load, register, load-time
+    validation, topological parameter order), thin `daily.production_report` (summary format, production by code,
+    `interim: true`, no builder yet).
+  - ENG-05/19: `GET /reports/catalog` (`list_report_catalog`), `GET /reports/definitions/{report_key}`
+    (`get_report_definition`, per-caller ETag + 304, `Cache-Control: private, no-cache`, `Vary: Authorization`),
+    `POST /reports/definitions/{report_key}/validate` (`validate_report_parameters`); strict snake_case models in
+    `app/schemas/report_engine.py`; routes in the spec while the engine is disabled.
+  - ENG-06/07: `app/reports/params/pipeline.py` (04 §13.2 actions 1-7 and 10; `params_hash` over query-role values,
+    preset and X-Office-ID excluded), `params/expr.py` (02 §3.2 grammar + 04 §9.1 additions).
+  - FLT-01/04: `params/types.py` (3 handlers), `params/dates.py` (tokens, 20 presets, payroll week, reference zone =
+    shared office zone else working office + `mixed_time_zones`).
+  - SEC-01/03/04/05: `rights.py` (daily family + module action codes), `principal.py`, `scope.py` (strict
+    `allowed_offices()`, BD-01 zero-assignment 403; `REPORT_UNGATED_OFFICE_ACCESS` off), `authz.py` (single
+    `authorize()`, `access_for()`); start-up check logs registry codes missing from the catalog.
+  - Fixtures for the TS twins: `tests/reports/fixtures/definitions/daily.production_report.json`
+    (`python -m scripts.export_report_fixtures`), `tests/reports/vectors/expr_vectors.json`, `date_tokens.json`.
+- Items partial / deferred: options route; rights shadow mode / `REPORT_RIGHTS_ENFORCED`; data classes (SEC-07);
+  provider restriction; `can_view_run`; the other 14 parameter types; reference checks against option sources
+  (FLT-02); the definition lint (ENG-18); catalog revision 2 for the module action codes (listed in
+  `PENDING_CATALOG_REVISION`); builder / run (S4).
+- Checks: `pytest tests/reports` -> all pass (unit tier); full suite -> 28 failed / 0 errors, all in the known
+  pricing / procedure-code / treatment baseline (no new failures); `ruff check` + `ruff format` clean on new files;
+  `openapi.json` regenerated (567 paths). Not verified: PG tier (no baseline dump / TEST_DATABASE_URL), the start-up
+  catalog check against a real DB.
+- Follow-ups: S4 builder for `daily.production_report`; FE S6 can consume the three operation_ids (hand-over note
+  `S3_definition_validate_handover.md` in the shared notes folder); `openapi.json` also carries unrelated drift
+  (`FeeScheduleOption` component renamed to `app__schemas__procedure_setup__FeeScheduleOption`, a schema name clash
+  elsewhere in the app).
+- Plan errors found: the brief said S1 was uncommitted (it is in 28d21ce); `office_scope_view_all_offices` is in
+  `ADDED_RIGHTS`, not the KEEP set; the 02 worked example's office scope lists 3 value keys where 04 has 4
+  (`office_ids`, `office_group_id`, `office_group_ids`, `all_offices`).

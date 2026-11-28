@@ -59,6 +59,26 @@ export default function SmsStatusBadge({
   );
 }
 
+/** Borderless icon + label, for the meta line under a chat bubble. */
+export function SmsStatusInline({ status }: { status: SmsStatus }) {
+  const meta = STATUS_META[status];
+  const Icon = meta.icon;
+  const color =
+    status === "delivered"
+      ? "text-emerald-600"
+      : status === "failed" || status === "undelivered"
+        ? "text-red-600"
+        : status === "queued" || status === "accepted"
+          ? "text-amber-600"
+          : "text-slate-400";
+  return (
+    <span className={cn("inline-flex items-center gap-0.5", color)} title={meta.label}>
+      <Icon className={cn("h-3 w-3", meta.spin && "animate-spin")} />
+      {meta.label}
+    </span>
+  );
+}
+
 /** Tiny tick used inside an outbound bubble footer. */
 export function SmsStatusTick({ status }: { status: SmsStatus }) {
   const meta = STATUS_META[status];

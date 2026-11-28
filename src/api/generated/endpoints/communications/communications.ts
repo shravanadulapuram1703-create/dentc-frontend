@@ -35,6 +35,7 @@ import type {
   EmailMessageUpdate,
   EmailMetadata,
   EmailSendRequest,
+  EnsureSmsSubscriptionParams,
   ErrorResponse,
   GetPatientLetterContextParams,
   GetSmsInboxSummaryParams,
@@ -69,6 +70,7 @@ import type {
   ResolveSmsSenderParams,
   SmsGatewayStatus,
   SmsInboxSummary,
+  SmsMaintenanceResult,
   SmsMarkReadRequest,
   SmsMarkReadResult,
   SmsMessageCreate,
@@ -81,6 +83,7 @@ import type {
   SmsRenderResult,
   SmsSendRequest,
   SmsSenderResolution,
+  SmsSubscriptionEnsureResult,
   SmsTemplateCreate,
   SmsTemplateRead,
   SmsTemplateUpdate
@@ -3808,4 +3811,127 @@ export const useDeleteCampaign = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteCampaignMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Keep the RingCentral webhook subscription alive and read back pending statuses (cron entry point, RC-BE-1/2)
+ */
+export const runSmsMaintenance = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SmsMaintenanceResult>(
+      {url: `/api/v1/sms/maintenance/run`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+export const getRunSmsMaintenanceMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSmsMaintenance>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof runSmsMaintenance>>, TError,void, TContext> => {
+
+const mutationKey = ['runSmsMaintenance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSmsMaintenance>>, void> = () => {
+
+
+          return  runSmsMaintenance(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunSmsMaintenanceMutationResult = NonNullable<Awaited<ReturnType<typeof runSmsMaintenance>>>
+
+    export type RunSmsMaintenanceMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Keep the RingCentral webhook subscription alive and read back pending statuses (cron entry point, RC-BE-1/2)
+ */
+export const useRunSmsMaintenance = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSmsMaintenance>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof runSmsMaintenance>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunSmsMaintenanceMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Create / renew the RingCentral webhook subscription now (force=true re-creates it)
+ */
+export const ensureSmsSubscription = (
+    params?: EnsureSmsSubscriptionParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<SmsSubscriptionEnsureResult>(
+      {url: `/api/v1/sms/subscription/ensure`, method: 'POST',
+        params, signal
+    },
+      options);
+    }
+
+
+
+export const getEnsureSmsSubscriptionMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ensureSmsSubscription>>, TError,{params?: EnsureSmsSubscriptionParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof ensureSmsSubscription>>, TError,{params?: EnsureSmsSubscriptionParams}, TContext> => {
+
+const mutationKey = ['ensureSmsSubscription'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ensureSmsSubscription>>, {params?: EnsureSmsSubscriptionParams}> = (props) => {
+          const {params} = props ?? {};
+
+          return  ensureSmsSubscription(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EnsureSmsSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof ensureSmsSubscription>>>
+
+    export type EnsureSmsSubscriptionMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Create / renew the RingCentral webhook subscription now (force=true re-creates it)
+ */
+export const useEnsureSmsSubscription = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ensureSmsSubscription>>, TError,{params?: EnsureSmsSubscriptionParams}, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof ensureSmsSubscription>>,
+        TError,
+        {params?: EnsureSmsSubscriptionParams},
+        TContext
+      > => {
+      return useMutation(getEnsureSmsSubscriptionMutationOptions(options), queryClient);
     }

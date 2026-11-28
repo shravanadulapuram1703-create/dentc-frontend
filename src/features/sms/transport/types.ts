@@ -3,12 +3,12 @@
 //
 //   - apiSmsTransport.ts   — the default. Reads/writes the real
 //                            `/api/v1/sms-messages` log and sends through
-//                            `POST /api/v1/sms/send` (the Twilio gateway the
-//                            backend still has to build — gap SMS-1). Until
-//                            that route exists, sends are persisted as
-//                            `send_status: "queued"` log rows so nothing is lost.
+//                            `POST /api/v1/sms/send` (the backend's RingCentral
+//                            gateway; in log-only mode the backend persists the
+//                            row as `queued` itself). `GET /api/v1/sms/gateway`
+//                            says which mode the server is in.
 //   - localSmsTransport.ts — labelled client-side simulation (localStorage) that
-//                            fakes the Twilio lifecycle + patient replies so the
+//                            fakes the delivery lifecycle + patient replies so the
 //                            whole screen can be demoed offline.
 //
 // Selected by `VITE_SMS_BACKEND` in ../smsService.ts.
@@ -20,13 +20,49 @@ export type SmsTransportMode = "api" | "local";
 
 /** Whether outbound texts actually reach a carrier right now. */
 export type SmsSendCapability =
-  /** Backend Twilio gateway is live — texts are really delivered. */
-  | "twilio"
-  /** Gateway route missing (404/405) — sends are logged as `queued` only. */
+  /** `GET /sms/gateway` mode `live` — RingCentral is configured; texts are really sent. */
+  | "live"
+  /** Gateway in log-only mode (RingCentral not configured on the server) —
+   *  `POST /sms/send` still runs every check and stores the row as `queued`. */
   | "log_only"
+  /** Older backend without the gateway routes (404) — the client writes the log row itself. */
+  | "no_gateway"
   /** Client-side simulation. */
   | "simulated"
   | "unknown";
+
+/**
+ * Webhook delivery health from `GET /sms/gateway` → `subscription.status`:
+ * `active` means replies and delivery receipts are arriving.
+ */
+export type SmsWebhookStatus =
+  | "active"
+  | "missing"
+  | "outdated"
+  | "expired"
+  | "error"
+  | "no_webhook_url"
+  | "not_configured";
+
+export interface SmsGatewayInfo {
+  capability: SmsSendCapability;
+  /** SMS provider behind the gateway ("ringcentral"); null when unknown. */
+  provider: string | null;
+  /** Null when the server doesn't report webhook health (older backend / simulation). */
+  webhook_status: SmsWebhookStatus | null;
+  /** Last authenticated webhook delivery (ISO, UTC). */
+  last_event_at: string | null;
+  /** Last subscription create/renew failure, for admins. */
+  webhook_error: string | null;
+}
+
+export const UNKNOWN_GATEWAY: SmsGatewayInfo = {
+  capability: "unknown",
+  provider: null,
+  webhook_status: null,
+  last_event_at: null,
+  webhook_error: null,
+};
 
 export interface SmsSendInput {
   patient_id: number;
@@ -43,8 +79,8 @@ export interface SmsSendInput {
 
 export interface SmsTransport {
   readonly mode: SmsTransportMode;
-  /** Resolve (and cache) whether real sending is available. */
-  getSendCapability(): Promise<SmsSendCapability>;
+  /** Resolve whether real sending is available + webhook health. */
+  getGateway(): Promise<SmsGatewayInfo>;
   /** Every row for the patient (all pages), oldest → newest not guaranteed. */
   listForPatient(patient_id: number): Promise<SmsMessageRead[]>;
   /** Send (or log) an outbound text; resolves with the persisted row. */

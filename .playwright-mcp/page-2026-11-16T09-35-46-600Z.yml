@@ -1,0 +1,115 @@
+- generic [ref=f4e2]:
+  - generic [ref=f4e3]:
+    - generic [ref=f4e4]:
+      - generic [ref=f4e5]:
+        - generic [ref=f4e6]:
+          - generic [ref=f4e12] [cursor=pointer]:
+            - heading "Reckon Dental" [level=1] [ref=f4e13]
+            - paragraph [ref=f4e14]: Practice Management System
+          - generic [ref=f4e15]:
+            - 'button "Time clock: clocked out" [ref=f4e17]'
+            - button "Open messages" [ref=f4e22]
+            - button "Report an issue" [ref=f4e25]
+            - button "AppointNow booking requests" [ref=f4e35]
+            - button "Organization Test Dental Group" [ref=f4e40]:
+              - generic [ref=f4e45]:
+                - generic [ref=f4e46]: Organization
+                - generic [ref=f4e47]: Test Dental Group
+            - button "Office Excel Dental of Wexford" [ref=f4e51]:
+              - generic [ref=f4e56]:
+                - generic [ref=f4e57]: Office
+                - generic [ref=f4e58]: Excel Dental of Wexford
+        - generic [ref=f4e61]:
+          - button "Scheduler" [ref=f4e62]
+          - button "Patient" [ref=f4e66]
+          - button "Transactions" [ref=f4e75]
+          - button "Charting" [ref=f4e81]
+          - button "Reports" [ref=f4e88]
+          - button "Utilities" [ref=f4e94]
+          - button "Setup" [ref=f4e100]
+          - button "Help" [ref=f4e107]
+          - button "My Page" [ref=f4e113]
+          - button "Logout" [ref=f4e117]
+      - generic [ref=f4e122]:
+        - generic [ref=f4e124]:
+          - generic [ref=f4e132]:
+            - heading "Patient Management" [level=1] [ref=f4e133]
+            - paragraph [ref=f4e134]: Search and manage patient records
+          - button "ADD NEW PATIENT" [ref=f4e135]
+        - generic [ref=f4e139]:
+          - generic [ref=f4e141]:
+            - textbox "Search name, email, or phone…" [ref=f4e143]
+            - button "SEARCH" [ref=f4e144]
+            - button "LAST SEARCH" [disabled] [ref=f4e148]
+          - generic [ref=f4e149]:
+            - generic [ref=f4e150]:
+              - heading "Search By" [level=3] [ref=f4e151]
+              - generic [ref=f4e152]:
+                - generic [ref=f4e153] [cursor=pointer]:
+                  - radio "Name / Any" [checked] [ref=f4e154]
+                  - generic [ref=f4e155]: Name / Any
+                - generic [ref=f4e156] [cursor=pointer]:
+                  - radio "Patient ID" [ref=f4e157]
+                  - generic [ref=f4e158]: Patient ID
+                - generic [ref=f4e159] [cursor=pointer]:
+                  - radio "Legacy ID" [ref=f4e160]
+                  - generic [ref=f4e161]: Legacy ID
+                - generic [ref=f4e162] [cursor=pointer]:
+                  - 'radio "Chart #" [ref=f4e163]'
+                  - generic [ref=f4e164]: "Chart #"
+                - generic [ref=f4e165] [cursor=pointer]:
+                  - radio "SSN" [ref=f4e166]
+                  - generic [ref=f4e167]: SSN
+                - generic [ref=f4e168] [cursor=pointer]:
+                  - radio "Medicaid ID" [ref=f4e169]
+                  - generic [ref=f4e170]: Medicaid ID
+                - generic [ref=f4e171] [cursor=pointer]:
+                  - radio "Email" [ref=f4e172]
+                  - generic [ref=f4e173]: Email
+                - generic [ref=f4e174] [cursor=pointer]:
+                  - radio "Phone" [ref=f4e175]
+                  - generic [ref=f4e176]: Phone
+                - generic [ref=f4e177] [cursor=pointer]:
+                  - radio "Birth Date" [ref=f4e178]
+                  - generic [ref=f4e179]: Birth Date
+            - generic [ref=f4e180]:
+              - heading "Search In" [level=3] [ref=f4e181]
+              - group "Search in" [ref=f4e182]:
+                - button "This office" [ref=f4e183]
+                - button "My offices" [ref=f4e184]
+                - button "All offices" [pressed] [ref=f4e185]
+              - paragraph [ref=f4e186]: Every office in the practice
+            - generic [ref=f4e187]:
+              - heading "Options" [level=3] [ref=f4e188]
+              - generic [ref=f4e189] [cursor=pointer]:
+                - checkbox "Include Inactive" [ref=f4e190]
+                - generic [ref=f4e191]: Include Inactive
+              - generic [ref=f4e192]:
+                - generic [ref=f4e193]: Sort (Last Name)
+                - combobox [ref=f4e194] [cursor=pointer]:
+                  - option "A → Z" [selected]
+                  - option "Z → A"
+          - generic [ref=f4e196]:
+            - heading "Advanced Filters" [level=3] [ref=f4e197]
+            - generic [ref=f4e198]:
+              - generic [ref=f4e199]:
+                - generic [ref=f4e200]: Gender
+                - combobox [ref=f4e201] [cursor=pointer]:
+                  - option "Any" [selected]
+              - generic [ref=f4e202]:
+                - generic [ref=f4e203]: Registered From
+                - textbox [ref=f4e204]
+              - generic [ref=f4e205]:
+                - generic [ref=f4e206]: Registered To
+                - textbox [ref=f4e207]
+              - generic [ref=f4e208]:
+                - generic [ref=f4e209]: DOB From
+                - textbox [ref=f4e210]
+              - generic [ref=f4e211]:
+                - generic [ref=f4e212]: DOB To
+                - textbox [ref=f4e213]
+        - generic [ref=f4e214]:
+          - heading "Ready to Search" [level=3] [ref=f4e218]
+          - paragraph [ref=f4e219]: Enter your search criteria above and click SEARCH to find patients
+    - complementary [aria-hidden]
+  - region "Notifications alt+T"

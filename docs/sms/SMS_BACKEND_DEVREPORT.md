@@ -210,3 +210,68 @@ email product, same account) or SES, with the same webhook pattern for status.
 |---|---|---|
 | Frontend `.env` | `VITE_SMS_BACKEND` | unset → real backend; `local` → offline simulation for demos |
 | Backend | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (or `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET`), `TWILIO_MESSAGING_SERVICE_SID`, `TWILIO_STATUS_CALLBACK_URL`, `TWILIO_WEBHOOK_VALIDATE=true` | see checklist |
+
+---
+
+## 5. Automatic reply actions — YES / NO / R / STOP / START (SMS-AUTO-1…7) — 2026-11-28
+
+**What the webhook does today** (`app/services/sms_service.py::handle_inbound` + `classify_reply`):
+
+| Reply | Server `reply_intent` | Server action | Frontend label |
+|---|---|---|---|
+| `YES` / `Y` / `C` / `CONFIRM(ED)` (answers a text linked to an appointment) | `confirm` | `appointments.status = "Confirmed"`, `confirmed_on = now`, optional auto-reply | Confirmed |
+| `NO` / `N` (answers an appointment text) | `cancel` | **none** — `needs_attention = true` only | Declined |
+| `R` / `RESCHEDULE` | `reschedule` | `add_to_call_list = true` | Wants to reschedule |
+| `STOP` / `STOPALL` / `UNSUBSCRIBE` / `CANCEL` / `END` / `QUIT` | `stop` | `patients.no_auto_sms = true`, `sms_opt_out_at` | Opted out (STOP) |
+| `START` / `UNSTOP` / `RESUME` / `SUBSCRIBE` / `CONTINUE` | `start` | `patients.no_auto_sms = false`, `sms_opt_in_at` | Opted back in |
+| anything else, or YES/NO to a text **without** `appointment_id` | `other` | `needs_attention = true` | Needs review |
+
+**Frontend stopgap (shipped 2026-11-28):** `src/features/sms/hooks/useAutoReplyActions.ts` applies the
+same writes from the patient's *Messages* screen for every reply whose outcome is still pending
+(`replyOutcome.ts`): NO → `PATCH /appointments/{id}/status {status:"cancelled", cancellation_reason:"Patient
+declined via SMS", add_to_call_list:true}`; YES/R/STOP/START fill in whatever the webhook missed. Guard rails:
+only replies linked to a specific, still-upcoming appointment, received in the last 7 days, attempted once per
+browser, idempotent writes. Each reply bubble now shows its outcome (✓ Appointment confirmed / Cancellation
+pending / Needs staff review). **This only runs when someone opens that patient's Messages screen** — it is
+not a replacement for server-side automation.
+
+### 🔴 SMS-AUTO-1 — NO does not cancel the appointment on the server
+`classify_reply` returns `cancel` and the webhook stops at `needs_attention` ("staff cancel, never the
+webhook — SMS-2 step 3"). The practice wants NO acted on automatically, as the reply legend promises.
+**Ask:** on `cancel` with `parent.appointment_id`, set `status="Cancelled"`, `is_cancelled=true`,
+`cancellation_reason="Patient declined via SMS"`, `add_to_call_list=true`, `updated_at=now` — only when the
+appointment is still upcoming and not already cancelled. If some tenants want review-first, gate it with a
+tenant/office setting (`sms_auto_cancel_on_no`, default **on**) and expose it in `GET /sms/gateway`.
+Once shipped, the frontend hook finds nothing pending and becomes a no-op.
+
+### 🟠 SMS-AUTO-2 — No `action_taken` audit fields
+SMS-3 asked for `action_taken` (`appointment_confirmed | appointment_cancelled | added_to_call_list |
+opted_out | opted_in | none`), `action_taken_at`, `action_error`. None exist, so the UI has to *infer* the
+outcome from the appointment / patient state (which is wrong if staff later re-books or re-confirms).
+**Ask:** persist them in `handle_inbound` and return them on `SmsMessageRead`; also let the frontend write
+them (PATCH `/sms-messages/{id}`) when staff or the stopgap apply an action.
+
+### 🟠 SMS-AUTO-3 — Replies to a text with no `appointment_id` are never actioned
+`answers_appointment` is false when the matched outbound row has no `appointment_id` (manual texts,
+legacy rows, a reply that matched no outbound row), so YES/NO become `other`. **Ask:** fall back to the
+patient's single upcoming appointment within the reminder window (e.g. next 7 days) when there is exactly
+one; otherwise keep `needs_attention`. The frontend deliberately never guesses here.
+
+### 🟡 SMS-AUTO-4 — `reply_intent` vocabulary differs from the documented enum
+Server writes `stop / start / cancel / reschedule`; SMS-3 documented `opt_out / decline`. `reply_intent` is
+a free `string` in openapi. The frontend now maps both (`smsModel.normalizeIntent`). **Ask:** publish the enum
+in the schema (`Literal[...]`) so Orval generates it, and keep the values stable.
+
+### 🟡 SMS-AUTO-5 — Keyword lists differ between client and server
+Client also treats `OK` / `OKAY` as confirm and `D` / `DECLINE(D)` as decline; the server does not. **Ask:**
+serve the keyword lists from `GET /sms/gateway` (`reply_keywords: {confirm:[…], decline:[…], …}`) so both
+sides classify identically, or adopt the client's list.
+
+### 🟡 SMS-AUTO-6 — Status casing
+The webhook writes `appointments.status = "Confirmed"`; `PATCH /appointments/{id}/status` from the UI sends
+`"confirmed"`. Both render, but reports filtering on status should not depend on casing — normalise on write.
+
+### 🟡 SMS-AUTO-7 — No push for actioned replies outside the patient screen
+Auto-actions should surface practice-wide (scheduler status colour, an inbox of "patient declined" items)
+without opening the patient. Tie into SMS-4 (real-time push) / SMS-6 (practice-wide inbox): emit an event
+with `action_taken` so the scheduler can refresh the affected appointment.

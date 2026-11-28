@@ -1,8 +1,8 @@
 /**
  * Phone Number Assignment editor (Account Setup → Communications).
  *
- * One row per office. Each row picks an `assignment_type` and the Twilio
- * number (`phone_number`, stored in E.164) the office sends SMS from, plus the
+ * One row per office. Each row picks an `assignment_type` and the RingCentral
+ * SMS number (`phone_number`, stored in E.164) the office sends SMS from, plus the
  * `is_model_office` flag. The "Resolved sender" column mirrors what the SMS
  * gateway will actually use (`GET /api/v1/sms/sender?office_id=`), so the user
  * can see fallbacks (tenant/platform default) and gaps ("none") at a glance.
@@ -72,10 +72,11 @@ export function PhoneAssignmentEditor({
     <div className="bg-[#F7F9FC] p-4 rounded-lg border-2 border-[#E2E8F0]" data-testid="phone-assignment-editor">
       <div className="bg-blue-50 border-2 border-blue-200 rounded-lg p-3 mb-4">
         <p className="text-xs text-blue-900">
-          <span className="font-bold">Twilio &ldquo;From&rdquo; number per office.</span> Enter numbers in E.164 format
-          (e.g. <span className="font-mono">+14125551234</span>). Offices without an assignment fall back to the tenant
-          or platform default. Maximum {MAX_OFFICE_SPECIFIC} offices for Office-Specific Number (Twilio toll-free
-          limit). Office-specific: {officeSpecificCount}/{MAX_OFFICE_SPECIFIC}.
+          <span className="font-bold">RingCentral &ldquo;From&rdquo; number per office.</span> Enter numbers in E.164
+          format (e.g. <span className="font-mono">+14125551234</span>). Each number must be SMS-enabled in RingCentral
+          (an approved 10DLC campaign or a verified toll-free number) and assigned to the integration user. Offices
+          without an assignment fall back to the tenant or platform default. Maximum {MAX_OFFICE_SPECIFIC} offices for
+          Office-Specific Number. Office-specific: {officeSpecificCount}/{MAX_OFFICE_SPECIFIC}.
         </p>
       </div>
 
@@ -88,7 +89,7 @@ export function PhoneAssignmentEditor({
             <tr className="bg-[#EEF2F7] text-xs font-bold text-[#1E293B] text-left">
               <th className="px-3 py-2">Office</th>
               <th className="px-3 py-2">Assignment</th>
-              <th className="px-3 py-2">Twilio number (E.164)</th>
+              <th className="px-3 py-2">RingCentral number (E.164)</th>
               <th className="px-3 py-2 text-center">Model office</th>
               <th className="px-3 py-2">
                 Resolved sender
@@ -148,7 +149,7 @@ export function PhoneAssignmentEditor({
                           disabled={!assigned}
                           placeholder="+14125551234"
                           className={`${inputClass(invalid)} font-mono disabled:bg-[#F7F9FC] disabled:text-[#94A3B8]`}
-                          aria-label={`Twilio number for ${row.office_name}`}
+                          aria-label={`RingCentral number for ${row.office_name}`}
                           aria-invalid={invalid}
                         />
                         {invalid && (
