@@ -42,6 +42,14 @@ export default function ProcedureEntryPanel({ entry, onEntryChange, providers, b
   const [loadingList, setLoadingList] = useState(false);
 
   const pickCategory = async (cat: ProcCategory) => {
+    // Clicking the active category again deselects it and clears its list.
+    if (activeCat?.key === cat.key) {
+      setActiveCat(null);
+      setHeading('Procedures');
+      setSelectedCode(null);
+      setResults([]);
+      return;
+    }
     setActiveCat(cat);
     setHeading(`Procedures by ${cat.label}`);
     setSelectedCode(null);

@@ -48,19 +48,6 @@ const LEGACY_CATEGORIES: { label: string; matches: string[] }[] = [
   { label: 'All Medical', matches: ['Medical', 'All Medical'] },
 ];
 
-/** Palette tool → category button it should land on (full list under that category). */
-const PRESET_CATEGORY: Record<string, string> = {
-  restoration: 'Restorative',
-  crown: 'Restorative',
-  'root canal': 'Endodontics',
-  'class v': 'Restorative',
-  bridge: 'Prosth, fixed',
-  implant: 'Implant Serv',
-  extraction: 'Oral Surgery',
-  denture: 'Prosth, remov',
-  ortho: 'Orthodontics',
-};
-
 interface CategoryButton { label: string; keys: Set<string>; count: number }
 
 export interface AdaEntry {
@@ -91,7 +78,7 @@ interface AddAdaCodeModalProps {
   providers: ProviderRead[];
   /** Preferred provider chosen in the toolbar — seeds the provider dropdown. */
   defaultProviderId?: string;
-  /** Pre-filter hint from the palette tool (e.g. "crown", "extraction"). */
+  /** Palette tool hint (e.g. "crown"). No longer pre-selects a category; kept for callers. */
   presetQuery?: string;
   presetLabel?: string;
   /** Fee schedules in force for this patient/office/provider (Setup → Insurance → Fee Schedules). */
@@ -112,13 +99,11 @@ interface AddAdaCodeModalProps {
  * auto-advance across the selected teeth — or "Add to all N teeth" to chart the
  * same code on every remaining selected tooth at once (one record per tooth).
  */
-export default function AddAdaCodeModal({ mode, officeId, patientId, teeth, surface, providers, defaultProviderId, presetQuery, presetLabel, feeCtx, coverageCtx, serviceDate, onAdd, onClose }: AddAdaCodeModalProps) {
+export default function AddAdaCodeModal({ mode, officeId, patientId, teeth, surface, providers, defaultProviderId, presetLabel, feeCtx, coverageCtx, serviceDate, onAdd, onClose }: AddAdaCodeModalProps) {
   const [codeMap, setCodeMap] = useState<Map<string, ProcedureCodeRead>>(new Map());
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [category, setCategory] = useState<string>(() => {
-    const hint = catKey(presetQuery || presetLabel || '');
-    return PRESET_CATEGORY[hint] ?? '';
-  });
+  // No category is pre-selected — the list opens on every code; the user picks one.
+  const [category, setCategory] = useState<string>('');
   const [codeQ, setCodeQ] = useState('');
   const [userCodeQ, setUserCodeQ] = useState('');
   const [descQ, setDescQ] = useState('');
@@ -188,6 +173,12 @@ export default function AddAdaCodeModal({ mode, officeId, patientId, teeth, surf
   // Legacy semantics: "by Category" OR "by Code / User Code / Description" — picking one
   // clears the other so the grid title always says what it is listing.
   const chooseCategory = (label: string) => {
+    // Clicking the active category again deselects it (back to all codes).
+    if (category === label) {
+      setCategory('');
+      setSelected(null);
+      return;
+    }
     setCategory(label);
     setCodeQ(''); setUserCodeQ(''); setDescQ('');
     setSelected(null);

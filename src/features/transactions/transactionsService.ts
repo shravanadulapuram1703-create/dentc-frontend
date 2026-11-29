@@ -38,10 +38,11 @@ import { isDebitAdjustmentPayment } from './transactionCodes';
 export { loadProcedureCodes, codeDescription };
 
 /** All active codes belonging to a legacy category button, sorted by code. */
-export async function codesInCategory(cat: ProcCategory): Promise<ProcedureCodeRead[]> {
+/** Active codes in `cat`; `null` (no category selected) returns every active code. */
+export async function codesInCategory(cat: ProcCategory | null): Promise<ProcedureCodeRead[]> {
   const map = await loadProcedureCodes();
   return [...map.values()]
-    .filter((c) => c.is_active !== false && codeInCategory(c.code, cat))
+    .filter((c) => c.is_active !== false && (!cat || codeInCategory(c.code, cat)))
     .sort((a, b) => a.code.localeCompare(b.code));
 }
 
