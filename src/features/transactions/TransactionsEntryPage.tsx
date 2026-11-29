@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { Loader2, Printer, BookOpen, FilePlus2 } from 'lucide-react';
+import { Loader2, Printer, BookOpen, FilePlus2, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { useProviderDirectory } from '@/hooks/useProviderDirectory';
 import { useDefinitions } from '@/hooks/useDefinitions';
 import type { PatientProcedureRead, PatientBalance, DayTotals } from '@/api/generated/model';
@@ -41,6 +41,7 @@ import AdjustmentsTab from './AdjustmentsTab';
 import { paymentCodeLabel, adjustmentCodeLabel } from './transactionCodes';
 import { printTransactionsEntry } from './transactionsPrint';
 import { openServerReport } from '@/features/print/serverReport';
+import { sortEntryRows, type EntrySort, type EntrySortKey } from './entrySort';
 
 interface OutletCtx {
   patient: {
@@ -56,10 +57,26 @@ interface OutletCtx {
 
 type Tab = 'add' | 'payments' | 'adjustments';
 
-const GRID_COLS = [
-  'Pm', 'Date', 'Patient', 'Office', 'A', 'Code', 'Th', 'Surf', 'At', 'N',
-  'Description', 'Bill', 'Dur', 'Provider', 'Est Pat', 'Est Ins', 'Amount',
-] as const;
+/** Grid columns; `key` = sortable `EntryRow` field (At / N / Dur have no data yet, so no sort). */
+const GRID_COLS: { label: string; key?: EntrySortKey; align?: 'right' | 'center' }[] = [
+  { label: 'Pm', key: 'pm', align: 'center' },
+  { label: 'Date', key: 'date' },
+  { label: 'Patient', key: 'patient' },
+  { label: 'Office', key: 'office' },
+  { label: 'A', key: 'apply_to' },
+  { label: 'Code', key: 'code' },
+  { label: 'Th', key: 'tooth', align: 'center' },
+  { label: 'Surf', key: 'surface', align: 'center' },
+  { label: 'At' },
+  { label: 'N' },
+  { label: 'Description', key: 'description' },
+  { label: 'Bill', key: 'bill' },
+  { label: 'Dur' },
+  { label: 'Provider', key: 'provider' },
+  { label: 'Est Pat', key: 'est_pat', align: 'right' },
+  { label: 'Est Ins', key: 'est_ins', align: 'right' },
+  { label: 'Amount', key: 'amount', align: 'right' },
+];
 
 export default function TransactionsEntryPage() {
   const { patient } = useOutletContext<OutletCtx>();
@@ -233,6 +250,14 @@ export default function TransactionsEntryPage() {
     () => buildEntryRows(raw, patientName, providerLabel, paymentLabel, adjustmentLabel, officeLabel),
     [raw, patientName, providerLabel, paymentLabel, adjustmentLabel, officeLabel],
   );
+  // Header click: asc → desc → back to the default (loaded) order.
+  const [sort, setSort] = useState<EntrySort>(null);
+  const sortedRows = useMemo(() => sortEntryRows(rows, sort), [rows, sort]);
+  const onHeaderClick = (key: EntrySortKey) => {
+    if (!sort || sort.key !== key) setSort({ key, dir: 'asc' });
+    else if (sort.dir === 'asc') setSort({ key, dir: 'desc' });
+    else setSort(null);
+  };
   const todayCharges = useMemo(() => raw.procs.reduce((s, p) => s + num(p.fee), 0), [raw.procs]);
   // Today's estimate split for the dashboard: insurance portion is the sum of the
   // day's procedure insurance estimates; patient portion is the remainder (charges
@@ -258,7 +283,7 @@ export default function TransactionsEntryPage() {
       transaction_date: fmtDate(appliedIso),
       balance,
       insurance,
-      rows,
+      rows: sortedRows,
       today_charges: todayCharges,
       today_est_ins: todayEstIns,
       today_est_ded: todayEstDed,
@@ -462,11 +487,47 @@ Create a claim for the remaining ${billable.length}?`,
         <table className="w-full text-xs">
           <thead className="text-white" style={{ background: HEADER_GRADIENT }}>
             <tr>
-              {GRID_COLS.map((c) => (
-                <th key={c} className="whitespace-nowrap px-2 py-2 text-left font-bold uppercase tracking-wide">
-                  {c}
-                </th>
-              ))}
+              {GRID_COLS.map((c) => {
+                const justify =
+                  c.align === 'right' ? 'justify-end' : c.align === 'center' ? 'justify-center' : 'justify-start';
+                if (!c.key) {
+                  return (
+                    <th key={c.label} className="whitespace-nowrap px-2 py-2 text-left font-bold uppercase tracking-wide">
+                      {c.label}
+                    </th>
+                  );
+                }
+                const key = c.key;
+                const active = sort?.key === key;
+                const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
+                return (
+                  <th
+                    key={c.label}
+                    className={`group select-none whitespace-nowrap p-0 font-bold uppercase tracking-wide ${active ? 'bg-white/10' : ''}`}
+                    aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                  >
+                    <button
+                      type="button"
+                      className={`flex w-full items-center gap-1 px-2 py-2 uppercase hover:bg-white/10 ${justify}`}
+                      title={
+                        active
+                          ? sort.dir === 'asc'
+                            ? `Sorted by ${c.label} (ascending) — click for descending`
+                            : `Sorted by ${c.label} (descending) — click to restore default order`
+                          : `Sort by ${c.label}`
+                      }
+                      onClick={() => onHeaderClick(key)}
+                    >
+                      <span>{c.label}</span>
+                      <Icon
+                        size={11}
+                        className={`shrink-0 ${active ? 'opacity-100' : 'opacity-40 group-hover:opacity-80'}`}
+                        aria-hidden
+                      />
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -483,7 +544,7 @@ Create a claim for the remaining ${billable.length}?`,
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
+              sortedRows.map((r) => (
                 <tr key={`${r.kind}-${r.id}`} className="hover:bg-slate-50">
                   <td className="px-2 py-1.5 text-center">{r.pm ? '✓' : ''}</td>
                   <td className="whitespace-nowrap px-2 py-1.5 font-mono text-slate-700">{r.date}</td>

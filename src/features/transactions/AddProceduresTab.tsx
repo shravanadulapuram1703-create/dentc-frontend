@@ -53,7 +53,7 @@ export default function AddProceduresTab({
   transactionDateIso,
   onPosted,
 }: Props) {
-  const [activeCat, setActiveCat] = useState<ProcCategory>(PROC_CATEGORIES[0]!);
+  const [activeCat, setActiveCat] = useState<ProcCategory | null>(null);
   const [allCodes, setAllCodes] = useState<ProcedureCodeRead[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -312,10 +312,10 @@ export default function AddProceduresTab({
           {PROC_CATEGORIES.map((cat) => (
             <button
               key={cat.key}
-              onClick={() => setActiveCat(cat)}
-              style={activeCat.key === cat.key ? { background: ACCENT_BLUE, borderColor: ACCENT_BLUE } : undefined}
+              onClick={() => setActiveCat((prev) => (prev?.key === cat.key ? null : cat))}
+              style={activeCat?.key === cat.key ? { background: ACCENT_BLUE, borderColor: ACCENT_BLUE } : undefined}
               className={`rounded border px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wide transition ${
-                activeCat.key === cat.key
+                activeCat?.key === cat.key
                   ? 'text-white'
                   : 'border-slate-300 bg-white text-[#16406e] hover:bg-slate-100'
               }`}
@@ -372,7 +372,7 @@ export default function AddProceduresTab({
       <div className="min-w-0">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Procedures for <span className="italic text-[#16406e]">{activeCat.label}</span>
+            Procedures for <span className="italic text-[#16406e]">{activeCat?.label ?? 'All Categories'}</span>
           </span>
           <button
             onClick={() => selected && addProcedure(selected)}
