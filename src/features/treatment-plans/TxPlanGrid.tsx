@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from 'lucide-react';
+import { toast } from 'sonner';
 import { STATUS_ABBR, STATUS_COLOR, STATUS_LABEL, money, type TxRow } from './txModel';
 import { uiZoom } from '../../utils/uiZoom';
 import type { TxSort, TxSortKey } from './txSort';
@@ -24,7 +25,10 @@ interface TxPlanGridProps {
   reorderDisabled?: boolean;
 }
 
-const DROP_LINE = '#3A6EA5';
+// Drop indicator, drawn on the cells: Chrome does not paint a box-shadow set on
+// a <tr> in a border-collapse table.
+const DROP_BEFORE_CLS = '[&>td]:shadow-[inset_0_2px_0_0_#3A6EA5]';
+const DROP_AFTER_CLS = '[&>td]:shadow-[inset_0_-2px_0_0_#3A6EA5]';
 
 const HEADER_BG = 'linear-gradient(180deg,#2a4a73,#1d3a5f)';
 
@@ -93,6 +97,9 @@ export default function TxPlanGrid({
   reorderDisabled = false,
 }: TxPlanGridProps) {
   // ---- Row drag-to-reorder --------------------------------------------------
+  // Rows are always draggable when reordering is offered; a drag that can't be
+  // honoured (column sort on / previous move still saving) says why instead of
+  // silently doing nothing.
   const canReorder = !!onReorder && !sort && !reorderDisabled;
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<{ id: string; place: 'before' | 'after' } | null>(null);
@@ -105,6 +112,7 @@ export default function TxPlanGrid({
     : sort
       ? 'Click to select · double-click to edit · clear the column sort to drag-reorder'
       : 'Click to select · double-click to edit · drag up/down to reorder';
+  const indexOf = (id: string) => rows.findIndex((x) => x.id === id);
 
   const totals = useMemo(
     () =>
@@ -267,16 +275,21 @@ export default function TxPlanGrid({
               return (
                 <tr
                   key={r.id}
-                  className={`${canReorder ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} select-none border-b border-slate-100 ${isSel ? 'bg-[#EFF6FE]' : 'hover:bg-slate-50'} ${isDragging ? 'opacity-40' : ''}`}
-                  style={
-                    drop
-                      ? { boxShadow: `inset 0 ${drop === 'before' ? 2 : -2}px 0 0 ${DROP_LINE}` }
-                      : undefined
-                  }
+                  className={`${canReorder ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} select-none border-b border-slate-100 ${isSel ? 'bg-[#EFF6FE]' : 'hover:bg-slate-50'} ${isDragging ? 'opacity-40' : ''} ${drop === 'before' ? DROP_BEFORE_CLS : drop === 'after' ? DROP_AFTER_CLS : ''}`}
                   title={rowTitle}
-                  draggable={canReorder}
+                  draggable={!!onReorder}
                   onDragStart={(e) => {
-                    if (!canReorder) return;
+                    if (!canReorder) {
+                      e.preventDefault();
+                      if (sort) {
+                        toast.info('Rows are sorted by a column — reorder needs the default order', {
+                          action: { label: 'Clear sort', onClick: () => onSortChange(null) },
+                        });
+                      } else {
+                        toast.info('Still saving the previous move — try again in a moment');
+                      }
+                      return;
+                    }
                     setDragId(r.id);
                     e.dataTransfer.effectAllowed = 'move';
                     e.dataTransfer.setData('text/plain', r.id);
@@ -285,15 +298,23 @@ export default function TxPlanGrid({
                     if (!dragId) return;
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'move';
-                    // Upper half → drop before this row, lower half → after it.
-                    // clientY and the rect are both viewport px, so the 0.75 UI zoom cancels out.
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const place = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                    if (dragId === r.id) {
+                      setDropAt((d) => (d ? null : d));
+                      return;
+                    }
+                    // Dropping on any other row takes that row's slot: a row above the
+                    // dragged one → land before it, a row below → land after it. (A
+                    // half-row hit test made the bottom half of the neighbour a silent
+                    // no-op, which in a 2-row plan meant "can't reorder".)
+                    const place = indexOf(r.id) < indexOf(dragId) ? 'before' : 'after';
                     setDropAt((d) => (d?.id === r.id && d.place === place ? d : { id: r.id, place }));
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
-                    if (dragId && dropAt && onReorder) onReorder(dragId, dropAt.id, dropAt.place);
+                    // Resolve from the row actually dropped on (not the last highlighted one).
+                    if (dragId && onReorder && dragId !== r.id) {
+                      onReorder(dragId, r.id, indexOf(r.id) < indexOf(dragId) ? 'before' : 'after');
+                    }
                     endDrag();
                   }}
                   onDragEnd={endDrag}
