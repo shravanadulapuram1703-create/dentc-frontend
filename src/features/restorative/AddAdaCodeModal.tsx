@@ -1,3 +1,4 @@
+import { matchesProcedureFilters } from '@/features/procedures/procedureCodeSearch';
 import { useEffect, useMemo, useState } from 'react';
 import type { ProcedureCodeRead, ProviderRead } from '@/api/generated/model';
 import { useListCodeBundles, useListCodeBundleItems } from '@/api/generated/endpoints/procedures/procedures';
@@ -153,17 +154,13 @@ export default function AddAdaCodeModal({ mode, officeId, patientId, teeth, surf
   const hasTextFilter = Boolean(codeQ.trim() || userCodeQ.trim() || descQ.trim());
 
   const results = useMemo(() => {
-    const cq = codeQ.trim().toLowerCase();
-    const uq = userCodeQ.trim().toLowerCase();
-    const dq = descQ.trim().toLowerCase();
+    const filters = { code: codeQ, user_code: userCodeQ, description: descQ };
     return all
       .filter((c) => c.is_active !== false)
       // Anterior teeth are not subject to downgrades — no A / AMB codes.
       .filter((c) => !(anterior && isAmbCode(c)))
       .filter((c) => !activeButton || activeButton.keys.has(catKey(c.category ?? '')))
-      .filter((c) => !cq || c.code.toLowerCase().includes(cq))
-      .filter((c) => !uq || (c.legacy_code ?? '').toLowerCase().includes(uq))
-      .filter((c) => !dq || c.description.toLowerCase().includes(dq))
+      .filter((c) => matchesProcedureFilters(c, filters))
       .sort((a, b) => a.code.localeCompare(b.code));
   }, [all, codeQ, userCodeQ, descQ, activeButton, anterior]);
 

@@ -1,3 +1,4 @@
+import { matchesProcedureQuery } from "@/features/procedures/procedureCodeSearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Check,
@@ -1133,7 +1134,7 @@ function StepFees({
         const f = state.fees[c.code];
         if (!f || (f.patient_fee === "" && f.insurance_fee === "" && f.amb_code === "")) return false;
       }
-      return !t || c.code.toLowerCase().includes(t) || c.description.toLowerCase().includes(t);
+      return !t || matchesProcedureQuery(c, t);
     });
   }, [codes, q, onlyFilled, state.fees]);
 

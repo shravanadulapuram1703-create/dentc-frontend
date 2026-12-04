@@ -5,6 +5,7 @@
 // code→description map once (paged at 200), cache it, and also expose a
 // debounced search for the "add entry" code picker.
 
+import { matchesProcedureQuery } from "@/features/procedures/procedureCodeSearch";
 import { listProcedureCodes } from "@/api/generated/endpoints/procedures/procedures";
 import type { ProcedureCodeRead } from "@/api/generated/model";
 import type { PickerOption } from "./lookupService";
@@ -59,11 +60,8 @@ export function cachedProcedureCode(code: string): ProcedureCodeRead | undefined
 /** Debounced-search source for the procedure-code picker (add entry). */
 export async function searchProcedureCodes(query: string): Promise<PickerOption[]> {
   const map = await loadProcedureCodes();
-  const q = query.trim().toLowerCase();
   const all = [...map.values()];
-  const matched = (
-    q ? all.filter((c) => c.code.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)) : all
-  ).slice(0, 30);
+  const matched = all.filter((c) => matchesProcedureQuery(c, query)).slice(0, 30);
   // Procedure codes are keyed by their string `code`; PickerOption.id carries it.
   return matched.map((c) => ({ id: c.code, label: c.code, sub: c.description }));
 }

@@ -2,6 +2,7 @@
 // cache (category list + code search for the Add Procedures tab) and builds the
 // combined transaction feed for the top grid from the generated client.
 
+import { matchesProcedureFilters } from '@/features/procedures/procedureCodeSearch';
 import { loadProcedureCodes, codeDescription } from '@/components/setup/insurance/procedureCodeService';
 import { listPatientProcedures } from '@/api/generated/endpoints/clinical/clinical';
 import {
@@ -56,15 +57,8 @@ export function filterCodes(
   byUserCode: string,
   byDescription: string,
 ): ProcedureCodeRead[] {
-  const c = byCode.trim().toLowerCase();
-  const u = byUserCode.trim().toLowerCase();
-  const d = byDescription.trim().toLowerCase();
-  return codes.filter(
-    (x) =>
-      (!c || x.code.toLowerCase().includes(c)) &&
-      (!u || (x.legacy_code ?? '').toLowerCase().includes(u)) &&
-      (!d || x.description.toLowerCase().includes(d)),
-  );
+  const filters = { code: byCode, user_code: byUserCode, description: byDescription };
+  return codes.filter((x) => matchesProcedureFilters(x, filters));
 }
 
 export interface RawTransactions {

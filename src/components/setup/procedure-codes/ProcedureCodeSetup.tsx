@@ -1,3 +1,4 @@
+import { matchesProcedureQuery } from "@/features/procedures/procedureCodeSearch";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FileText,
@@ -231,12 +232,7 @@ export default function ProcedureCodeSetup() {
       if (activeFilter === "inactive" && c.is_active) return false;
       if (categoryFilter !== "all" && c.category !== categoryFilter) return false;
       if (!q) return true;
-      return (
-        c.code.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q) ||
-        (c.category ?? "").toLowerCase().includes(q) ||
-        (c.legacy_code ?? "").toLowerCase().includes(q)
-      );
+      return matchesProcedureQuery(c, q) || (c.category ?? "").toLowerCase().includes(q);
     });
     return list.sort((a, b) =>
       sortBy === "description"

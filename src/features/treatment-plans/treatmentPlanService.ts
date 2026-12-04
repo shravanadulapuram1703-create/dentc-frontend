@@ -3,6 +3,7 @@
 // wraps the shared procedure-code cache for the entry panel (code search, exact
 // match, category list) so the page stays focused on state + mutations.
 
+import { codeMatches, textMatches } from '@/features/procedures/procedureCodeSearch';
 import { loadProcedureCodes, codeDescription, cachedProcedureCode } from '@/components/setup/insurance/procedureCodeService';
 import { getProcedureCodeEligibility, listIcdCodes } from '@/api/generated/endpoints/procedures/procedures';
 import { listUsers } from '@/api/generated/endpoints/users/users';
@@ -77,11 +78,24 @@ export async function matchCodes(query: string): Promise<ProcedureCodeRead[]> {
     .filter(
       (c) =>
         c.code.toLowerCase().startsWith(q) ||
-        (c.legacy_code ?? '').toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q),
+        codeMatches(c.legacy_code, q) ||
+        textMatches(c.description, q),
     )
     .sort((a, b) => a.code.localeCompare(b.code))
     .slice(0, 50);
+}
+
+/**
+ * Description box: every word of the query must appear in the description (any order,
+ * punctuation-insensitive). Never auto-adds; the caller shows the pick list.
+ */
+export async function searchCodesByDescription(query: string): Promise<ProcedureCodeRead[]> {
+  if (!query.trim()) return [];
+  const map = await loadProcedureCodes();
+  return [...map.values()]
+    .filter((c) => c.is_active !== false && textMatches(c.description, query))
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .slice(0, 200);
 }
 
 /** A query is an exact, unambiguous hit when exactly one code equals it. */
