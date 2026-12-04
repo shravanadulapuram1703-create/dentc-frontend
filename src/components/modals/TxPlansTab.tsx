@@ -16,6 +16,7 @@ import {
 } from '@/api/generated/endpoints/treatment-plans/treatment-plans';
 import { resolveProcedureFeeFor as resolveProcedureFee, type FeeScheduleContext } from '@/features/pricing';
 import { announceProcedureChange } from '@/features/procedures/procedureSync';
+import { nextPlanItemPriority } from '@/features/procedures/procedureEntryService';
 import { providerDisplayLabel } from '@/services/providerDirectory';
 
 interface TxPlanProcedure {
@@ -179,12 +180,14 @@ export default function TxPlansTab({
     try {
       // Reuse the selected plan, or create the patient's first one.
       let planId = addPlanId;
+      let planCreated = false;
       if (!planId) {
         const existing = await listTreatmentPlans({ patient_id: patientId, size: 200 }).catch(
           () => null,
         );
         planId = existing?.items?.[0]?.id ?? '';
         if (!planId) {
+          planCreated = true;
           planId = genId();
           await createTreatmentPlan({
             id: planId,
@@ -207,7 +210,8 @@ export default function TxPlansTab({
         description: code.description,
         fee: priced?.fee ?? code.defaultFee,
         // Server fills the coverage split (no client insurance_estimate).
-        priority: 1,
+        // New lines go to the bottom of their plan + phase, never ordered by code.
+        priority: planCreated ? 1 : await nextPlanItemPriority(planId, addPhase),
         phase_id: addPhase,
         billing_order: String(addPhase),
         status: 'diagnosed',

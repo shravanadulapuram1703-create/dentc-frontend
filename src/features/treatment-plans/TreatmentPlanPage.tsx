@@ -34,6 +34,7 @@ import {
   postPlanItemToLedger,
   postedProcedureKeys,
   todayIso,
+  nextPriorityFrom,
 } from '@/features/procedures/procedureEntryService';
 import { announceProcedureChange, invalidateProcedureQueries, useProcedureSync } from '@/features/procedures/procedureSync';
 import { needsProcedureDetails } from '@/features/procedures/procedureRequirements';
@@ -211,7 +212,7 @@ export default function TreatmentPlanPage() {
     diag_date: today(),
     tid: 1,
     phase: 1,
-    order: 1,
+    order: null, // blank = append at the bottom
     provider_id: '',
   });
   // Default the entry provider to the patient's preferred provider (legacy
@@ -366,6 +367,9 @@ export default function TreatmentPlanPage() {
       // insurance split the charge will — and the same one the chart quotes.
       // The fee does not depend on the tooth, so each code is priced once.
       const prices = new Map<string, Awaited<ReturnType<typeof priceProcedure>>>();
+      // New lines go to the bottom of their Tx Plan + Phase (one per tooth, in
+      // pick order) unless the user typed an Order ID — never ordered by code.
+      const firstOrder = head.order ?? nextPriorityFrom(items, plan_id, head.phase);
       let added = 0;
       for (const { code, tooth, surface } of lines) {
         let priced = prices.get(code.code);
@@ -386,7 +390,7 @@ export default function TreatmentPlanPage() {
           surface: surface || null,
           fee: priced.fee,
           insurance_estimate: priced.insurance_estimate,
-          priority: head.order,
+          priority: head.order ?? firstOrder + added,
           phase_id: head.phase,
           provider_id: head.provider_id || null,
           diagnosed_date: head.diag_date || null,
@@ -535,7 +539,12 @@ export default function TreatmentPlanPage() {
     if (!requireSelection()) return;
     void run('Copy plan', async () => {
       const plan_id = await ensurePlanForTid(newTid);
+      // Copies are appended at the bottom of each phase of the target plan, in
+      // their current grid order.
+      const nextByPhase = new Map<number, number>();
       for (const r of selectedRows) {
+        const priority = nextByPhase.get(r.phase) ?? nextPriorityFrom(items, plan_id, r.phase);
+        nextByPhase.set(r.phase, priority + 1);
         await createItem.mutateAsync({
           data: {
             id: genId(),
@@ -546,7 +555,7 @@ export default function TreatmentPlanPage() {
             surface: r.surface || null,
             fee: r.fee,
             insurance_estimate: r.est_ins,
-            priority: r.order,
+            priority,
             phase_id: r.phase,
             billing_order: encodePhase(r.phase),
             // A completed (posted) procedure copied to a new plan is planned afresh.
