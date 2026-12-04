@@ -114,6 +114,39 @@ export default function TxPlanGrid({
       : 'Click to select · double-click to edit · drag up/down to reorder';
   const indexOf = (id: string) => rows.findIndex((x) => x.id === id);
 
+  /**
+   * Grid-wide drop zone for drops that miss a procedure row. Moving a row to the
+   * bottom means releasing just under the last row — on the Totals footer or the
+   * blank area — so that counts as "after the last row"; the header counts as
+   * "before the first row". Row drops are handled by the rows themselves.
+   */
+  const edgeTarget = (e: React.DragEvent): { id: string; place: 'before' | 'after' } | null => {
+    if (!dragId || rows.length === 0) return null;
+    const el = e.target as Element;
+    if (el.closest('tr[data-row-id]')) return null;
+    const edge = el.closest('thead') ? rows[0]! : rows[rows.length - 1]!;
+    if (edge.id === dragId) return null;
+    return { id: edge.id, place: el.closest('thead') ? 'before' : 'after' };
+  };
+  const onGridDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!dragId) return;
+    const t = edgeTarget(e);
+    if (!t) {
+      if (!(e.target as Element).closest('tr[data-row-id]')) setDropAt((d) => (d ? null : d));
+      return;
+    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDropAt((d) => (d?.id === t.id && d.place === t.place ? d : t));
+  };
+  const onGridDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const t = edgeTarget(e);
+    if (!t) return;
+    e.preventDefault();
+    if (dragId && onReorder) onReorder(dragId, t.id, t.place);
+    endDrag();
+  };
+
   const totals = useMemo(
     () =>
       rows.reduce(
@@ -185,7 +218,12 @@ export default function TxPlanGrid({
   const labelSpan = 1 + COLS.findIndex((c) => c.key === 'est_pat');
 
   return (
-    <div className="overflow-auto rounded-lg border border-slate-200 bg-white shadow-sm" style={{ maxHeight: 340 }}>
+    <div
+      className="overflow-auto rounded-lg border border-slate-200 bg-white shadow-sm"
+      style={{ maxHeight: 340 }}
+      onDragOver={onGridDragOver}
+      onDrop={onGridDrop}
+    >
       <table
         className="border-collapse text-xs"
         style={{ tableLayout: 'fixed', width: tableWidth, minWidth: '100%' }}
@@ -275,6 +313,7 @@ export default function TxPlanGrid({
               return (
                 <tr
                   key={r.id}
+                  data-row-id={r.id}
                   className={`${canReorder ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} select-none border-b border-slate-100 ${isSel ? 'bg-[#EFF6FE]' : 'hover:bg-slate-50'} ${isDragging ? 'opacity-40' : ''} ${drop === 'before' ? DROP_BEFORE_CLS : drop === 'after' ? DROP_AFTER_CLS : ''}`}
                   title={rowTitle}
                   draggable={!!onReorder}
