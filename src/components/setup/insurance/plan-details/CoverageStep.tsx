@@ -13,6 +13,7 @@
 // rows to a template: the legacy default table (DEFCOVERAGE) or the tenant's
 // Custom Coverage list.
 
+import { matchesProcedureQuery } from "@/features/procedures/procedureCodeSearch";
 import { useCallback, useMemo, useState } from "react";
 import { Plus, Trash2, ListOrdered, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -165,10 +166,9 @@ export default function CoverageStep({
   const searchCodes = useCallback(
     async (query: string): Promise<PickerOption[]> => {
       const map = await loadProcedureCodes();
-      const q = query.trim().toLowerCase();
       const all = [...map.values()].filter((c) => isAdaCode(c.code) && c.is_active !== false);
       const scoped = codeScope ? all.filter((c) => coverageCategoriesFor(c.code).some((x) => x.cat === codeScope)) : all;
-      const hits = (q ? scoped.filter((c) => c.code.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)) : scoped).slice(0, 40);
+      const hits = scoped.filter((c) => matchesProcedureQuery(c, query)).slice(0, 40);
       return hits.map((c) => ({ id: c.code, label: `${c.code} ${c.description}`, sub: categoryLabel(parentFor(c.code)) }));
     },
     [codeScope, parentFor, categoryLabel],

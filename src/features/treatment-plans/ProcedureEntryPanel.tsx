@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ProcedureCodeRead, ProviderRead } from '@/api/generated/model';
 import { PROC_CATEGORIES, type ProcCategory } from './txModel';
-import { codesInCategory, matchCodes, isExactMatch } from './treatmentPlanService';
+import { codesInCategory, matchCodes, isExactMatch, searchCodesByDescription } from './treatmentPlanService';
 import { providerOptionLabel } from '@/services/providerDirectory';
 
 export interface EntryState {
@@ -91,12 +91,20 @@ export default function ProcedureEntryPanel({ entry, onEntryChange, providers, b
     setActiveCat(null);
     setHeading('Procedures by Description');
     try {
-      const matches = await matchCodes(q);
+      const matches = await searchCodesByDescription(q);
       setResults(matches);
       setSelectedCode(matches[0]?.code ?? null);
     } finally {
       setLoadingList(false);
     }
+  };
+
+  // Find runs whichever box has text: the Code box wins (it can auto-add an exact
+  // code), otherwise the Description box. It used to run only the code search, so
+  // typing a description and pressing Find did nothing.
+  const runFind = () => {
+    if (codeInput.trim()) void runCodeSearch();
+    else if (descInput.trim()) void runDescSearch();
   };
 
   const addSelected = () => {
@@ -229,7 +237,7 @@ export default function ProcedureEntryPanel({ entry, onEntryChange, providers, b
             </label>
             <button
               type="button"
-              onClick={() => void runCodeSearch()}
+              onClick={runFind}
               className="h-7 rounded-md bg-[#3A6EA5] px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#1F3A5F]"
             >
               Find

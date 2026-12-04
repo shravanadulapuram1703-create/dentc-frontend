@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, GripVertical } from 'lucide-react';
 import { STATUS_ABBR, STATUS_COLOR, STATUS_LABEL, money, type TxRow } from './txModel';
 import { uiZoom } from '../../utils/uiZoom';
 import type { TxSort, TxSortKey } from './txSort';
@@ -15,7 +15,16 @@ interface TxPlanGridProps {
   sort: TxSort;
   /** Header click: asc → desc → back to the default order. */
   onSortChange: (sort: TxSort) => void;
+  /**
+   * Drag a row up/down to change its order. Only offered in the default
+   * (unsorted) view — with a column sort the visual order isn't the plan order.
+   */
+  onReorder?: (dragId: string, targetId: string, place: 'before' | 'after') => void;
+  /** Temporarily block dragging (e.g. while a save is in flight). */
+  reorderDisabled?: boolean;
 }
+
+const DROP_LINE = '#3A6EA5';
 
 const HEADER_BG = 'linear-gradient(180deg,#2a4a73,#1d3a5f)';
 
@@ -36,7 +45,7 @@ const COLS: { key: TxSortKey; label: string; w: number; align?: 'right' | 'cente
 ];
 
 const MIN_COL_W = 36;
-const CHECK_COL_W = 34;
+const CHECK_COL_W = 46;
 const WIDTHS_STORAGE_KEY = 'dentc:tx_plan_grid:col_widths';
 
 type Widths = Record<TxSortKey, number>;
@@ -80,7 +89,23 @@ export default function TxPlanGrid({
   loading,
   sort,
   onSortChange,
+  onReorder,
+  reorderDisabled = false,
 }: TxPlanGridProps) {
+  // ---- Row drag-to-reorder --------------------------------------------------
+  const canReorder = !!onReorder && !sort && !reorderDisabled;
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; place: 'before' | 'after' } | null>(null);
+  const endDrag = () => {
+    setDragId(null);
+    setDropAt(null);
+  };
+  const rowTitle = !onReorder
+    ? 'Click to select · double-click to edit'
+    : sort
+      ? 'Click to select · double-click to edit · clear the column sort to drag-reorder'
+      : 'Click to select · double-click to edit · drag up/down to reorder';
+
   const totals = useMemo(
     () =>
       rows.reduce(
@@ -237,16 +262,55 @@ export default function TxPlanGrid({
           ) : (
             rows.map((r) => {
               const isSel = selected.has(r.id);
+              const isDragging = dragId === r.id;
+              const drop = dragId && dropAt?.id === r.id && dragId !== r.id ? dropAt.place : null;
               return (
                 <tr
                   key={r.id}
-                  className={`cursor-pointer select-none border-b border-slate-100 ${isSel ? 'bg-[#EFF6FE]' : 'hover:bg-slate-50'}`}
-                  title="Click to select · double-click to edit"
+                  className={`${canReorder ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} select-none border-b border-slate-100 ${isSel ? 'bg-[#EFF6FE]' : 'hover:bg-slate-50'} ${isDragging ? 'opacity-40' : ''}`}
+                  style={
+                    drop
+                      ? { boxShadow: `inset 0 ${drop === 'before' ? 2 : -2}px 0 0 ${DROP_LINE}` }
+                      : undefined
+                  }
+                  title={rowTitle}
+                  draggable={canReorder}
+                  onDragStart={(e) => {
+                    if (!canReorder) return;
+                    setDragId(r.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', r.id);
+                  }}
+                  onDragOver={(e) => {
+                    if (!dragId) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    // Upper half → drop before this row, lower half → after it.
+                    // clientY and the rect are both viewport px, so the 0.75 UI zoom cancels out.
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const place = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                    setDropAt((d) => (d?.id === r.id && d.place === place ? d : { id: r.id, place }));
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragId && dropAt && onReorder) onReorder(dragId, dropAt.id, dropAt.place);
+                    endDrag();
+                  }}
+                  onDragEnd={endDrag}
                   onClick={() => onToggle(r.id)}
                   onDoubleClick={() => onEditRow(r.id)}
                 >
-                  <td className="px-2 py-1 text-center" onClick={(e) => e.stopPropagation()}>
-                    <input type="checkbox" checked={isSel} onChange={() => onToggle(r.id)} aria-label={`Select ${r.code}`} />
+                  <td className="px-1 py-1 text-center" onClick={(e) => e.stopPropagation()}>
+                    <span className="inline-flex items-center gap-0.5">
+                      {onReorder && (
+                        <GripVertical
+                          size={12}
+                          aria-hidden
+                          className={canReorder ? 'text-slate-400' : 'text-slate-200'}
+                        />
+                      )}
+                      <input type="checkbox" checked={isSel} onChange={() => onToggle(r.id)} aria-label={`Select ${r.code}`} />
+                    </span>
                   </td>
                   <td className="truncate px-2 py-1" onClick={(e) => e.stopPropagation()}>
                     <button

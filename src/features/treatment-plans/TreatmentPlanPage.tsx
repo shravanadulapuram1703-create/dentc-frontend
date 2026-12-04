@@ -49,6 +49,8 @@ import {
   money,
   num,
   planNameForTid,
+  compareTxRowsLegacy,
+  type TxRow,
   type TxStatus,
   type SettableTxStatus,
 } from './txModel';
@@ -170,10 +172,15 @@ export default function TreatmentPlanPage() {
     return m;
   }, [tidByPlan]);
 
-  const allRows = useMemo(
-    () => buildRows(items, tidByPlan, providerLabel, codeMap, postedKeys),
-    [items, tidByPlan, providerLabel, codeMap, postedKeys],
-  );
+  // Drag-to-reorder: the new placement is shown immediately (optimistic) while
+  // the priority / phase / plan PATCHes run; cleared once the refetch lands.
+  const [orderOverride, setOrderOverride] = useState<ReadonlyMap<string, Pick<TxRow, 'plan_id' | 'tid' | 'phase' | 'order'>> | null>(null);
+
+  const allRows = useMemo(() => {
+    const built = buildRows(items, tidByPlan, providerLabel, codeMap, postedKeys);
+    if (!orderOverride) return built;
+    return built.map((r) => ({ ...r, ...orderOverride.get(r.id) })).sort(compareTxRowsLegacy);
+  }, [items, tidByPlan, providerLabel, codeMap, postedKeys, orderOverride]);
 
   // ---- UI state -----------------------------------------------------------
   const [statusFilter, setStatusFilter] = useState<TxStatus | 'all'>('all');
@@ -444,6 +451,47 @@ export default function TreatmentPlanPage() {
       }
       toast.success('Treatment plan organized');
     });
+  };
+
+  /**
+   * Drag-and-drop reorder (default Tx Plan → Phase → Order view only). The
+   * dragged row joins the drop target's Tx Plan + Phase group at the drop
+   * position, and that whole group is renumbered Order 1..n so the sequence is
+   * explicit (legacy rows often all carry Order 1). Only changed rows are PATCHed.
+   */
+  const onReorder = (dragId: string, targetId: string, place: 'before' | 'after') => {
+    if (sort || busy || dragId === targetId) return;
+    const drag = allRows.find((r) => r.id === dragId);
+    const target = allRows.find((r) => r.id === targetId);
+    if (!drag || !target) return;
+    const group = allRows.filter((r) => r.tid === target.tid && r.phase === target.phase && r.id !== drag.id);
+    const at = group.findIndex((r) => r.id === target.id) + (place === 'after' ? 1 : 0);
+    group.splice(at, 0, { ...drag, plan_id: target.plan_id, tid: target.tid, phase: target.phase });
+    const changes = group
+      .map((r, i) => ({ row: r, order: i + 1, orig: allRows.find((x) => x.id === r.id)! }))
+      .filter(({ row, order, orig }) => orig.order !== order || orig.plan_id !== row.plan_id || orig.phase !== row.phase);
+    if (changes.length === 0) return;
+    setOrderOverride(
+      new Map(changes.map(({ row, order }) => [row.id, { plan_id: row.plan_id, tid: row.tid, phase: row.phase, order }])),
+    );
+    void run('Reorder', async () => {
+      for (const { row, order, orig } of changes) {
+        const data: Record<string, unknown> = { priority: order };
+        if (orig.plan_id !== row.plan_id) data.plan_id = row.plan_id;
+        if (orig.phase !== row.phase) {
+          // Dual-write like Change IDs: real phase_id + legacy billing_order stopgap.
+          data.phase_id = row.phase;
+          data.billing_order = encodePhase(row.phase);
+        }
+        await updateItem.mutateAsync({ itemId: row.id, data });
+      }
+      const moved = drag.tid !== target.tid || drag.phase !== target.phase;
+      toast.success(
+        moved
+          ? `Moved ${drag.code} to Tx Plan ${target.tid} / Phase ${target.phase}`
+          : `Moved ${drag.code} — order updated`,
+      );
+    }).finally(() => setOrderOverride(null));
   };
 
   const onCopyAsNewPlan = (newTid: number) => {
@@ -844,6 +892,8 @@ export default function TreatmentPlanPage() {
         loading={plansQuery.isLoading || itemsQuery.isLoading}
         sort={sort}
         onSortChange={setSort}
+        onReorder={onReorder}
+        reorderDisabled={busy}
       />
 
       <ProcedureEntryPanel

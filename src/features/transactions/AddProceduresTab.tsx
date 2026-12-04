@@ -155,6 +155,13 @@ export default function AddProceduresTab({
     };
   }, [activeCat]);
 
+  // Typing a search looks across every category (legacy "by Category" OR "by
+  // Code / User Code / Description"); a selected category used to hide the match.
+  const typeSearch = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    if (v.trim()) setActiveCat(null);
+  };
+
   const visible = useMemo(
     () => filterCodes(allCodes, byCode, byUserCode, byDescription),
     [allCodes, byCode, byUserCode, byDescription],
@@ -312,7 +319,12 @@ export default function AddProceduresTab({
           {PROC_CATEGORIES.map((cat) => (
             <button
               key={cat.key}
-              onClick={() => setActiveCat((prev) => (prev?.key === cat.key ? null : cat))}
+              onClick={() => {
+                setActiveCat((prev) => (prev?.key === cat.key ? null : cat));
+                setByCode('');
+                setByUserCode('');
+                setByDescription('');
+              }}
               style={activeCat?.key === cat.key ? { background: ACCENT_BLUE, borderColor: ACCENT_BLUE } : undefined}
               className={`rounded border px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wide transition ${
                 activeCat?.key === cat.key
@@ -330,9 +342,9 @@ export default function AddProceduresTab({
       <div>
         <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Add Procedure By</div>
         <div className="space-y-2 rounded border border-slate-200 bg-white p-3">
-          <Field label="Code" value={byCode} onChange={setByCode} />
-          <Field label="User Code" value={byUserCode} onChange={setByUserCode} />
-          <Field label="Description" value={byDescription} onChange={setByDescription} />
+          <Field label="Code" value={byCode} onChange={typeSearch(setByCode)} />
+          <Field label="User Code" value={byUserCode} onChange={typeSearch(setByUserCode)} />
+          <Field label="Description" value={byDescription} onChange={typeSearch(setByDescription)} />
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-slate-600">Explosion Codes</label>
             <div className="flex gap-2">

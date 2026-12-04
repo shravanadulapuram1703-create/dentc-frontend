@@ -14,6 +14,7 @@
 // Shift+click range, or type "7-23"); Add appends ONE line per tooth, each saved
 // as its own appointment-procedures row.
 
+import { codeMatches, textMatches } from "@/features/procedures/procedureCodeSearch";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, Search, X } from "lucide-react";
@@ -153,9 +154,6 @@ export default function AppointmentProcedurePicker({
   }, [selected, feeContext]);
 
   const filtered = useMemo(() => {
-    const code = searchCode.trim().toLowerCase();
-    const user = searchUserCode.trim().toLowerCase();
-    const desc = searchDescription.trim().toLowerCase();
     return procedureCodes
       .filter(
         (p) =>
@@ -164,12 +162,19 @@ export default function AppointmentProcedurePicker({
       )
       .filter(
         (p) =>
-          (!code || p.code.toLowerCase().includes(code)) &&
-          (!user || (p.userCode ?? "").toLowerCase().includes(user)) &&
-          (!desc || p.description.toLowerCase().includes(desc)),
+          codeMatches(p.code, searchCode) &&
+          codeMatches(p.userCode, searchUserCode) &&
+          textMatches(p.description, searchDescription),
       )
       .slice(0, 500);
   }, [procedureCodes, selectedCategory, searchCode, searchUserCode, searchDescription]);
+
+  // Typing a search looks across every category (legacy "by Category" OR "by
+  // Code / User Code / Description"); a stale category used to hide the match.
+  const typeSearch = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    if (v.trim()) setSelectedCategory("ALL");
+  };
 
   if (!isOpen) return null;
 
@@ -308,19 +313,19 @@ export default function AppointmentProcedurePicker({
                   className={inputCls}
                   placeholder="By Code"
                   value={searchCode}
-                  onChange={(e) => setSearchCode(e.target.value)}
+                  onChange={(e) => typeSearch(setSearchCode)(e.target.value)}
                 />
                 <input
                   className={inputCls}
                   placeholder="By User Code"
                   value={searchUserCode}
-                  onChange={(e) => setSearchUserCode(e.target.value)}
+                  onChange={(e) => typeSearch(setSearchUserCode)(e.target.value)}
                 />
                 <input
                   className={inputCls}
                   placeholder="By Description"
                   value={searchDescription}
-                  onChange={(e) => setSearchDescription(e.target.value)}
+                  onChange={(e) => typeSearch(setSearchDescription)(e.target.value)}
                 />
               </div>
               <div className="flex-1 overflow-auto rounded-lg border-2 border-[#E2E8F0]">
