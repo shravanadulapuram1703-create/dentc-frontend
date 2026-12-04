@@ -73,6 +73,18 @@ interface OutletCtx {
 }
 
 const TX_ITEMS_KEY = 'tx-plan-items';
+
+/** Parallel item PATCHes on a drag-reorder (each one re-nets the plan server-side). */
+const REORDER_CONCURRENCY = 4;
+
+/** Run `fn` over `items` with at most `limit` in flight; rejects on the first failure. */
+async function runPool<T>(items: T[], limit: number, fn: (item: T) => Promise<unknown>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]!);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
 const SORT_STORAGE_KEY = 'dentc:tx_plan_grid:sort';
 // Local calendar date — `toISOString()` is UTC and reads a day ahead in the US evening.
 const today = todayIso;
@@ -175,6 +187,14 @@ export default function TreatmentPlanPage() {
   // Drag-to-reorder: the new placement is shown immediately (optimistic) while
   // the priority / phase / plan PATCHes run; cleared once the refetch lands.
   const [orderOverride, setOrderOverride] = useState<ReadonlyMap<string, Pick<TxRow, 'plan_id' | 'tid' | 'phase' | 'order'>> | null>(null);
+  const [reorderSaving, setReorderSaving] = useState(false);
+  // A full reload would abort the in-flight PATCHes and leave a half-saved order.
+  useEffect(() => {
+    if (!reorderSaving) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [reorderSaving]);
 
   const allRows = useMemo(() => {
     const built = buildRows(items, tidByPlan, providerLabel, codeMap, postedKeys);
@@ -460,7 +480,7 @@ export default function TreatmentPlanPage() {
    * explicit (legacy rows often all carry Order 1). Only changed rows are PATCHed.
    */
   const onReorder = (dragId: string, targetId: string, place: 'before' | 'after') => {
-    if (sort || busy || dragId === targetId) return;
+    if (sort || busy || reorderSaving || dragId === targetId) return;
     const drag = allRows.find((r) => r.id === dragId);
     const target = allRows.find((r) => r.id === targetId);
     if (!drag || !target) return;
@@ -471,27 +491,44 @@ export default function TreatmentPlanPage() {
       .map((r, i) => ({ row: r, order: i + 1, orig: allRows.find((x) => x.id === r.id)! }))
       .filter(({ row, order, orig }) => orig.order !== order || orig.plan_id !== row.plan_id || orig.phase !== row.phase);
     if (changes.length === 0) return;
+
+    // Instant feedback: the grid shows the new order and the toast fires on drop.
+    // Every priority PATCH makes the server re-net the whole plan (TX-MAX-1,
+    // ~4-5 s each), so the saves run in the background, in parallel.
     setOrderOverride(
       new Map(changes.map(({ row, order }) => [row.id, { plan_id: row.plan_id, tid: row.tid, phase: row.phase, order }])),
     );
-    void run('Reorder', async () => {
-      for (const { row, order, orig } of changes) {
-        const data: Record<string, unknown> = { priority: order };
-        if (orig.plan_id !== row.plan_id) data.plan_id = row.plan_id;
-        if (orig.phase !== row.phase) {
-          // Dual-write like Change IDs: real phase_id + legacy billing_order stopgap.
-          data.phase_id = row.phase;
-          data.billing_order = encodePhase(row.phase);
-        }
-        await updateItem.mutateAsync({ itemId: row.id, data });
+    const moved = drag.tid !== target.tid || drag.phase !== target.phase;
+    toast.success(
+      moved ? `Moved ${drag.code} to Tx Plan ${target.tid} / Phase ${target.phase}` : `Moved ${drag.code} — order updated`,
+    );
+    setReorderSaving(true);
+    void (async () => {
+      try {
+        await runPool(changes, REORDER_CONCURRENCY, ({ row, order, orig }) => {
+          const data: Record<string, unknown> = { priority: order };
+          if (orig.plan_id !== row.plan_id) data.plan_id = row.plan_id;
+          if (orig.phase !== row.phase) {
+            // Dual-write like Change IDs: real phase_id + legacy billing_order stopgap.
+            data.phase_id = row.phase;
+            data.billing_order = encodePhase(row.phase);
+          }
+          return updateItem.mutateAsync({ itemId: row.id, data });
+        });
+        // The parallel PATCHes each re-netted the plan against a partly-saved
+        // order; one final re-estimate per touched plan settles the estimates.
+        const plans = new Set(changes.flatMap(({ row, orig }) => [row.plan_id, orig.plan_id]));
+        await Promise.all([...plans].map((id) => reEstimateTreatmentPlan(id)));
+      } catch (err) {
+        console.error(err);
+        toast.error('Saving the new order failed — the grid shows what was saved');
+      } finally {
+        await invalidate().catch(() => undefined);
+        await queryClient.invalidateQueries({ queryKey: ['tx-item-ins-detail'] });
+        setOrderOverride(null);
+        setReorderSaving(false);
       }
-      const moved = drag.tid !== target.tid || drag.phase !== target.phase;
-      toast.success(
-        moved
-          ? `Moved ${drag.code} to Tx Plan ${target.tid} / Phase ${target.phase}`
-          : `Moved ${drag.code} — order updated`,
-      );
-    }).finally(() => setOrderOverride(null));
+    })();
   };
 
   const onCopyAsNewPlan = (newTid: number) => {
@@ -893,7 +930,7 @@ export default function TreatmentPlanPage() {
         sort={sort}
         onSortChange={setSort}
         onReorder={onReorder}
-        reorderDisabled={busy}
+        reorderDisabled={busy || reorderSaving}
       />
 
       <ProcedureEntryPanel
