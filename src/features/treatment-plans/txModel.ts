@@ -271,7 +271,11 @@ export function buildRows(
       est_pat: estPat(fee, est_ins),
     } satisfies TxRow;
   });
-  // Legacy sort: Tx Plan ID, then Phase ID, then Order ID.
-  rows.sort((a, b) => a.tid - b.tid || a.phase - b.phase || a.order - b.order || a.code.localeCompare(b.code));
+  rows.sort(compareTxRowsLegacy);
   return rows;
+}
+
+/** Legacy grid order: Tx Plan ID, then Phase ID, then Order ID (code breaks ties). */
+export function compareTxRowsLegacy(a: TxRow, b: TxRow): number {
+  return a.tid - b.tid || a.phase - b.phase || a.order - b.order || a.code.localeCompare(b.code);
 }
