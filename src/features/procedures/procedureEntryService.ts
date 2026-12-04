@@ -303,7 +303,7 @@ export interface PlannedProcedureInput {
   fee: number | string;
   insurance_estimate?: number | string | null;
   discount?: number | string | null;
-  /** Legacy Order ID. */
+  /** Legacy Order ID. Omitted → the next free Order in the plan + phase, so a new line lands at the bottom. */
   priority?: number | null;
   /** Legacy Phase ID (also written to the `billing_order` stopgap). */
   phase_id?: number | null;
@@ -320,6 +320,37 @@ export interface PlannedProcedureResult {
   created_plan: boolean;
 }
 
+/** Phase of an item: real `phase_id`, else the legacy `billing_order` stopgap, else 1. */
+function itemPhase(it: Pick<TreatmentPlanItemRead, 'phase_id' | 'billing_order'>): number {
+  if (it.phase_id != null) return it.phase_id;
+  const n = parseInt((it.billing_order ?? '').trim(), 10);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+}
+
+/**
+ * The Order ID a NEW item should get so it lands at the bottom of its Tx Plan +
+ * Phase group: one past the highest live Order there (1 for an empty group).
+ * Never order a new line by code — the user rearranges it from the bottom.
+ */
+export function nextPriorityFrom(
+  items: readonly Pick<TreatmentPlanItemRead, 'plan_id' | 'phase_id' | 'billing_order' | 'priority' | 'is_archived'>[],
+  plan_id: string,
+  phase_id: number,
+): number {
+  let max = 0;
+  for (const it of items) {
+    if (it.plan_id !== plan_id || it.is_archived || itemPhase(it) !== phase_id) continue;
+    max = Math.max(max, it.priority ?? 1);
+  }
+  return max + 1;
+}
+
+/** {@link nextPriorityFrom} against the server's current items of one plan. */
+export async function nextPlanItemPriority(plan_id: string, phase_id: number): Promise<number> {
+  const res = await listTreatmentPlanItems({ plan_id, size: 200 });
+  return nextPriorityFrom(res.items ?? [], plan_id, phase_id);
+}
+
 /**
  * Add a procedure to a treatment plan. Carries tooth/surface/provider/dates so
  * the Treatment Plan page and the Restorative Chart both render it fully.
@@ -332,8 +363,10 @@ export async function planProcedure(input: PlannedProcedureInput): Promise<Plann
     plans: input.plans,
     name: input.plan_name,
   });
-  const priority = input.priority && input.priority > 0 ? input.priority : 1;
   const phase = input.phase_id && input.phase_id > 0 ? input.phase_id : 1;
+  // No explicit Order → append at the bottom of the plan + phase.
+  const priority =
+    input.priority && input.priority > 0 ? input.priority : created ? 1 : await nextPlanItemPriority(plan_id, phase);
   const provider = input.provider_id || null;
 
   // Server-authoritative pricing: the plan item keeps its (server-quoted) fee,

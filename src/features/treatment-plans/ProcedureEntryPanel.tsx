@@ -8,7 +8,8 @@ export interface EntryState {
   diag_date: string;
   tid: number;
   phase: number;
-  order: number;
+  /** Order ID for the next add; `null` (default) = append at the bottom of the plan + phase. */
+  order: number | null;
   provider_id: string;
 }
 
@@ -158,8 +159,12 @@ export default function ProcedureEntryPanel({ entry, onEntryChange, providers, b
             type="number"
             min={1}
             className={`${fieldCls} w-16`}
-            value={entry.order}
-            onChange={(e) => onEntryChange({ order: Math.max(1, Number(e.target.value) || 1) })}
+            placeholder="Last"
+            title="Leave blank to add at the bottom of the list; drag rows to rearrange"
+            value={entry.order ?? ''}
+            onChange={(e) =>
+              onEntryChange({ order: e.target.value === '' ? null : Math.max(1, Number(e.target.value) || 1) })
+            }
           />
         </label>
         <label className={labelCls}>

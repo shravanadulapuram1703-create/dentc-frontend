@@ -641,7 +641,9 @@ export default function RestorativeChart() {
       if (result.plan_item) toast.success(`${e.procedure_code} completed the planned procedure on the treatment plan`);
     } else {
       const plan_id = await ensurePlan();
-      const priority = phase === 'ALL' ? 1 : Number(phase) || 1;
+      const phase_id = phase === 'ALL' ? 1 : Number(phase) || 1;
+      // No `priority`: the shared service appends the line at the bottom of its
+      // plan + phase (it used to write the phase number as the Order ID).
       await planProcedure({
         patient_id: numericId,
         office_id: officeId,
@@ -652,8 +654,7 @@ export default function RestorativeChart() {
         surface: e.surface || null,
         fee: e.fee,
         insurance_estimate: e.insurance_estimate,
-        priority,
-        phase_id: priority,
+        phase_id,
         provider_id: prefProvider || null,
         diagnosed_date: propDate,
       });
