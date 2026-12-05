@@ -23,7 +23,7 @@ describe("groupUnreadReplies", () => {
     ]);
     expect(out.map((n) => n.patient_id)).toEqual([1, 2]);
     expect(out[0]).toMatchObject({ unread_count: 2, latest_reply_text: "Running late", needs_attention: true });
-    expect(out[1].patient_name).toBe("Bo Ray");
+    expect(out[1]?.patient_name).toBe("Bo Ray");
   });
 
   it("skips read rows, rows without a reply, and unmatched numbers", () => {
@@ -37,6 +37,6 @@ describe("groupUnreadReplies", () => {
 
   it("falls back to a patient id label when the row has no name", () => {
     const [n] = groupUnreadReplies([row({ patient_id: 77, reply_text: "hi" })]);
-    expect(n.patient_name).toBe("Patient #77");
+    expect(n?.patient_name).toBe("Patient #77");
   });
 });
