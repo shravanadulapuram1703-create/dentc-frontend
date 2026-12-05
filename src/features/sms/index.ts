@@ -7,3 +7,5 @@ export { useSmsMergeContext } from "./hooks/useSmsMergeContext";
 export { getSmsTransport, SMS_MODE } from "./smsService";
 export type { SmsEntry, SmsStatus, SmsMessageType, SmsFilter } from "./smsModel";
 export type { SmsTransport, SmsSendInput, SmsSendCapability } from "./transport/types";
+export { default as SmsReplyBell } from "./notifications/SmsReplyBell";
+export { useSmsReplyNotifications } from "./notifications/useSmsReplyNotifications";
