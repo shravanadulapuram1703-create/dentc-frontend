@@ -14,6 +14,7 @@ import type { SmsMessageRead } from "@/api/generated/model";
 import { useAuth } from "@/contexts/AuthContext";
 import { computeStats, rowsToEntries, type SmsEntry, type SmsMessageType } from "../smsModel";
 import { getSmsTransport, newClientId, SMS_POLL_MS } from "../smsService";
+import { smsNotificationKeys } from "../notifications/smsReplyNotifications";
 import { UNKNOWN_GATEWAY, type SmsGatewayInfo } from "../transport/types";
 
 /** How often the gateway / webhook health is re-read. */
@@ -165,7 +166,10 @@ export function usePatientSms(patient_id: number, enabled = true) {
   const readMutation = useMutation({
     mutationFn: ({ row_id, is_read }: { row_id: number; is_read: boolean }) =>
       transport.markRead(row_id, is_read),
-    onSuccess: () => qc.invalidateQueries({ queryKey: smsKeys.patient(patient_id) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: smsNotificationKeys.all });
+      return qc.invalidateQueries({ queryKey: smsKeys.patient(patient_id) });
+    },
   });
 
   const markRead = useCallback(
@@ -177,6 +181,7 @@ export function usePatientSms(patient_id: number, enabled = true) {
     const unread = rows.filter((r) => !!r.reply_text && !r.is_read);
     if (unread.length === 0) return;
     await Promise.all(unread.map((r) => transport.markRead(r.id, true)));
+    void qc.invalidateQueries({ queryKey: smsNotificationKeys.all });
     await qc.invalidateQueries({ queryKey: smsKeys.patient(patient_id) });
   }, [rows, transport, qc, patient_id]);
 

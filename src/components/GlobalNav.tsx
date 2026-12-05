@@ -81,6 +81,7 @@ import { useOfficeScope } from "@/features/office-scope";
 import { officeKeyToId } from "@/services/officeLookup";
 import { useMessagingContext } from "../contexts/ChatContext.js";
 import ChatLauncher from "../features/messaging/components/ChatLauncher";
+import SmsReplyBell from "@/features/sms/notifications/SmsReplyBell";
 import ReportIssueButton from "./help/components/ReportIssueButton";
 import { TimeClockButton, useLogoutClockGuard } from "../features/time-clock";
 import { useHelp } from "./help";
@@ -1508,6 +1509,9 @@ export default function GlobalNav({ onLogout }: GlobalNavProps) {
 
           {/* Direct Messaging launcher (opens the slide-in panel) */}
           <ChatLauncher />
+
+          {/* Patient SMS replies for the working office (opens the patient's Messages screen) */}
+          <SmsReplyBell />
 
           {/* Report an Issue (opens the global support-ticket dialog) */}
           <ReportIssueButton />
