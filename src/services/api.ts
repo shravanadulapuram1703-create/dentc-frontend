@@ -1,7 +1,14 @@
-import axios, { AxiosError } from "axios";
+import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { toast } from "sonner";
 import { env } from "@/shared/config/env";
 import { clearAuthStorageKeepRemembered } from "@/features/auth/rememberMe";
+import {
+  SessionEndedError,
+  getRefreshToken,
+  refreshAccessToken,
+  sessionEndedMessage,
+  setLogoutNotice,
+} from "@/features/auth/session/sessionTokens";
 import { OFFICE_HEADER, getActiveOfficeId } from "@/features/office-scope/officeHeader";
 
 const api = axios.create({
@@ -50,10 +57,39 @@ function apiErrorCode(data: unknown): string | null {
   return null;
 }
 
-// Response interceptor to handle 401 Unauthorized + office-scope 403s
+/**
+ * 401 codes that are business answers about *credentials typed into a form*
+ * (login, progress-note signing, re-auth prompts) — never a session expiry.
+ * Treating them as expiry used to log users out for mistyping a password in a
+ * signing dialog.
+ */
+const CREDENTIAL_401_CODES = new Set(["invalid_credentials", "account_disabled"]);
+
+/** Endpoints whose 401 must never trigger a refresh-and-retry. */
+const NO_REFRESH_URLS = [
+  "/auth/login",
+  "/auth/refresh",
+  "/auth/logout",
+  "/users/me/change-password",
+];
+
+type RetryableConfig = InternalAxiosRequestConfig & { _auth_retried?: boolean };
+
+/** End the session locally and send the user to the login screen. */
+function endSession(message: string): void {
+  setLogoutNotice(message);
+  clearAuthStorageKeepRemembered();
+  delete api.defaults.headers.common["Authorization"];
+  window.dispatchEvent(new CustomEvent("auth:unauthorized", { detail: { message } }));
+  if (window.location.pathname !== "/login") {
+    window.location.href = "/login";
+  }
+}
+
+// Response interceptor: silent token renewal on 401 + office-scope 403s
 api.interceptors.response.use(
   (response) => response,
-  (error: AxiosError) => {
+  async (error: AxiosError) => {
     // Office-scope refusals (OFF-SCOPE-1/6): the server rejected the office the
     // request carried. Surface it and let the user act — NEVER auto-switch, and
     // let the calling screen's own catch still run (we only re-reject).
@@ -65,34 +101,41 @@ api.interceptors.response.use(
         toast.error("This patient's chart is in another office you can't access.");
       }
     }
-    // Check if it's a 401 Unauthorized response
-    if (error.response?.status === 401) {
-      // Some 401s are business responses, not session expiry — don't log out:
-      //  - /auth/login: wrong credentials (also avoids an infinite loop)
-      //  - /users/me/change-password: wrong *current* password; the screen
-      //    surfaces the error itself.
-      const url = error.config?.url ?? "";
-      const isSessionExpiry =
-        !url.includes("/auth/login") && !url.includes("/users/me/change-password");
-      if (isSessionExpiry) {
-        // Clear authentication data (but keep the "Remember me" identifier)
-        clearAuthStorageKeepRemembered();
-        delete api.defaults.headers.common["Authorization"];
-        
-        // Dispatch a custom event that AuthContext can listen to
-        window.dispatchEvent(new CustomEvent("auth:unauthorized", {
-          detail: {
-            message: "Your session has expired. Please log in again.",
-          },
-        }));
-        
-        // Navigate to login page
-        if (window.location.pathname !== "/login") {
-          window.location.href = "/login";
+    if (error.response?.status === 401 && error.config) {
+      const config = error.config as RetryableConfig;
+      const url = config.url ?? "";
+      const code = apiErrorCode(error.response.data);
+      const sessionRelated =
+        !NO_REFRESH_URLS.some((u) => url.includes(u)) &&
+        !(code && CREDENTIAL_401_CODES.has(code));
+
+      if (sessionRelated && getRefreshToken() === null) {
+        // Nothing to renew with (e.g. storage cleared by another tab's logout).
+        endSession(sessionEndedMessage(null));
+        return Promise.reject(error);
+      }
+
+      if (sessionRelated && !config._auth_retried) {
+        config._auth_retried = true;
+        const sent = String(config.headers?.Authorization ?? "").replace(/^Bearer\s+/i, "");
+        try {
+          const token = await refreshAccessToken(sent || null);
+          api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+          config.headers.Authorization = `Bearer ${token}`;
+          return api(config);
+        } catch (refreshErr) {
+          if (refreshErr instanceof SessionEndedError) {
+            endSession(sessionEndedMessage(refreshErr.code));
+          }
+          // A network failure during renewal is transient: fail this request,
+          // keep the user signed in, and let the next request try again.
+          return Promise.reject(error);
         }
       }
+      // A freshly renewed token was still refused: that is an authorization
+      // answer for this endpoint, not an expired session — don't sign out.
     }
-    
+
     return Promise.reject(error);
   }
 );
