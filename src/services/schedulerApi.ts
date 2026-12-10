@@ -12,6 +12,7 @@
  * AppointmentRead has no denormalized patient/provider/operatory names, so the
  * read path enriches them from the providers/operatories/patients lists.
  */
+import { announceAppointmentChange } from "./appointmentSync";
 import {
   listSchedulerAppointments,
   getAppointment as getAppointmentApi,
@@ -648,6 +649,7 @@ export const createAppointment = async (
     // the block carries the legacy "NP" badge.
     is_new_patient: data.is_new_patient ?? undefined,
   } as any);
+  announceAppointmentChange({ appointment_id: String(created.id), kind: "created" });
   return enrichOne(created);
 };
 
@@ -716,11 +718,13 @@ export const updateAppointment = async (
   // Drop undefined keys so PATCH only touches provided fields.
   Object.keys(patch).forEach((k) => patch[k] === undefined && delete patch[k]);
   const updated = await updateAppointmentApi(id, patch as any);
+  announceAppointmentChange({ appointment_id: String(id), kind: "updated" });
   return enrichOne(updated);
 };
 
 export const deleteAppointment = async (id: string): Promise<void> => {
   await deleteAppointmentApi(id);
+  announceAppointmentChange({ appointment_id: String(id), kind: "deleted" });
 };
 
 export const updateAppointmentStatus = async (
@@ -732,6 +736,7 @@ export const updateAppointmentStatus = async (
   // and returns the denormalized row (names resolved). The client only sends the
   // status name (server normalizes it) — never timestamps.
   const updated = await updateAppointmentStatusApi(id, { status });
+  announceAppointmentChange({ appointment_id: String(id), kind: "status" });
   return mapSchedulerAppointment(updated);
 };
 

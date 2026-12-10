@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ChatProvider, useMessagingContext } from './contexts/ChatContext';
@@ -89,6 +89,9 @@ import PublicBookingPage from './features/appointnow/public/PublicBookingPage';
 import RequestInbox from './features/appointnow/requests/RequestInbox';
 import { AppointNowProvider } from './features/appointnow/AppointNowContext';
 import { OfficeScopeProvider } from './features/office-scope';
+import SchedulerWindowApp from './features/scheduler-window/SchedulerWindowApp';
+import { isSchedulerWindow } from './features/scheduler-window/schedulerWindow';
+import { useMainWindowBridge } from './features/scheduler-window/useMainWindowBridge';
 
 // Wrapper for global admin pages
 function AdminPageWrapper({ 
@@ -117,6 +120,21 @@ function AdminPageWrapper({
 function AppRoutes() {
   const { isAuthenticated, user, logout, currentOffice, setCurrentOffice } = useAuth();
   const location = useLocation();
+  // The scheduler's separate window (features/scheduler-window) renders only
+  // the scheduler; every other window listens for its "open this patient
+  // screen" requests.
+  const [isSchedulerPopup] = useState(isSchedulerWindow);
+  useMainWindowBridge(!isSchedulerPopup);
+
+  if (isSchedulerPopup && isAuthenticated) {
+    return (
+      <SchedulerWindowApp
+        onLogout={logout}
+        currentOffice={currentOffice}
+        setCurrentOffice={setCurrentOffice}
+      />
+    );
+  }
 
   return (
     <Routes>
@@ -151,6 +169,13 @@ function AppRoutes() {
         } 
       />
       
+      {/* Scheduler in its own window — opened by openSchedulerWindow(); when
+          reached here (signed out) it just bounces through login. */}
+      <Route
+        path="/scheduler/window"
+        element={isAuthenticated ? <Navigate to="/scheduler" replace /> : <Navigate to="/login" />}
+      />
+
       {/* Patient Search/List (Global Entry Point) */}
       <Route 
         path="/patient" 

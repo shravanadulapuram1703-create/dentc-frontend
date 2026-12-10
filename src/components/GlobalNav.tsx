@@ -70,14 +70,16 @@ import {
   MessageCircle,
   Usb,
   FlaskConical,
+  ExternalLink,
 } from "lucide-react";
-import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { SubmenuPortal } from "./navigation/SubmenuPortal";
 import { components } from "../styles/theme.js";
 import OrganizationSwitcher from "./navigation/OrganizationSwitcher.js";
 import { useAuth } from "../contexts/AuthContext.js";
-import { useOfficeScope } from "@/features/office-scope";
+import { useOfficeSwitcher } from "@/features/office-scope/useOfficeSwitcher";
+import { openSchedulerWindow } from "@/features/scheduler-window/schedulerWindow";
 import { officeKeyToId } from "@/services/officeLookup";
 import { useMessagingContext } from "../contexts/ChatContext.js";
 import ChatLauncher from "../features/messaging/components/ChatLauncher";
@@ -277,37 +279,11 @@ export default function GlobalNav({ onLogout }: GlobalNavProps) {
   }, []);
 
   // Get Auth Context for current organization
-  const { currentOrganization, user, organizations, activePatient } = useAuth();
+  const { user, activePatient } = useAuth();
 
-  // Working office + the user's access set. "My offices" = the assignments
-  // returned by /auth/me-full (home starred); "Other offices" = the rest of the
-  // tenant, selectable with a coverage warning until the backend enforces
-  // assignments — after that only privileged users see the group.
-  const scope = useOfficeScope();
-  const myOffices = useMemo(() => {
-    const org = organizations.find((o) => o.id === currentOrganization) ?? organizations[0];
-    return org?.offices ?? [];
-  }, [organizations, currentOrganization]);
-  const myOfficeIds = useMemo(
-    () => new Set(myOffices.map((o) => officeKeyToId(o.id))),
-    [myOffices],
-  );
-  const otherOffices = useMemo(
-    // Deleted (inactive) offices can't be a working office — keep them out of the switcher.
-    () => scope.office_options.filter((o) => o.is_active && !myOfficeIds.has(o.id)),
-    [scope.office_options, myOfficeIds],
-  );
-  const showOtherOffices =
-    !scope.office_assignment_enforced ||
-    scope.can_switch_any_office ||
-    scope.can_view_all_offices ||
-    myOffices.length === 0;
-
-  // Header label: the catalog name, else the assignment name — never the raw key.
-  const currentOfficeName =
-    scope.office?.name ??
-    myOffices.find((o) => officeKeyToId(o.id) === scope.office_id)?.name ??
-    (scope.office_id != null ? "Loading…" : "Select Office");
+  // Working office + the user's access set (shared with the scheduler pop-up).
+  const { scope, myOffices, otherOffices, showOtherOffices, currentOfficeName } =
+    useOfficeSwitcher();
 
   const officeRowClass = (isSelected: boolean) =>
     `w-full text-left px-4 py-2 text-sm font-medium transition-colors flex items-center justify-between ${
@@ -1327,6 +1303,14 @@ export default function GlobalNav({ onLogout }: GlobalNavProps) {
     setActiveMenuPath([]);
   };
 
+  const handleSchedulerWindowClick = () => {
+    setActiveDropdown(null);
+    setActiveMenuPath([]);
+    if (!openSchedulerWindow()) {
+      alert("Your browser blocked the Scheduler window. Allow pop-ups for this site and try again.");
+    }
+  };
+
   const toggleDropdown = (menu: string) => {
     setActiveDropdown(activeDropdown === menu ? null : menu);
     setOpenSubmenus({}); // Clear all submenus when toggling main dropdown
@@ -1648,14 +1632,26 @@ export default function GlobalNav({ onLogout }: GlobalNavProps) {
 
       {/* Main Navigation */}
       <div className="px-4 py-1 md:px-6 md:py-2 flex items-center gap-1 overflow-x-auto whitespace-nowrap scrollbar-thin [&>*]:flex-shrink-0">
-        {/* Scheduler - No Dropdown */}
-        <button
-          onClick={handleSchedulerClick}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg text-white/90 hover:bg-white/10 hover:text-white font-semibold transition-all"
-        >
-          <Calendar className="w-5 h-5" strokeWidth={2} />
-          Scheduler
-        </button>
+        {/* Scheduler - No Dropdown. The arrow pops it out into its own window
+            so it can stay open beside the rest of the app. */}
+        <div className="flex items-center rounded-lg">
+          <button
+            onClick={handleSchedulerClick}
+            className="flex items-center gap-2 pl-4 pr-2 py-2 rounded-l-lg text-white/90 hover:bg-white/10 hover:text-white font-semibold transition-all"
+          >
+            <Calendar className="w-5 h-5" strokeWidth={2} />
+            Scheduler
+          </button>
+          <button
+            type="button"
+            onClick={handleSchedulerWindowClick}
+            className="flex items-center px-2 py-2 rounded-r-lg text-white/70 hover:bg-white/10 hover:text-white transition-all"
+            title="Open the Scheduler in a separate window"
+            aria-label="Open the Scheduler in a separate window"
+          >
+            <ExternalLink className="w-4 h-4" strokeWidth={2} />
+          </button>
+        </div>
 
         {/* Patient - Dropdown */}
         <div
