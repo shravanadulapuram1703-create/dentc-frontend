@@ -12,6 +12,12 @@
 
 import type { NavigateFunction } from "react-router-dom";
 import { officeKeyToId } from "@/services/officeLookup";
+import {
+  isSchedulerWindow,
+  isSchedulerWindowOpen,
+  openSchedulerWindow,
+  queueSchedulerWindowHandoff,
+} from "@/features/scheduler-window/schedulerWindow";
 
 export interface SchedulerBookingRequest {
   /** PatientRead.id — the appointment's `patient_id`. */
@@ -86,9 +92,20 @@ export const openSchedulerForBooking = (
   navigate: NavigateFunction,
   request: SchedulerBookingRequest,
 ): void => {
-  navigate("/scheduler", {
-    state: { [SCHEDULER_BOOKING_STATE_KEY]: request },
-  });
+  openScheduler(navigate, { [SCHEDULER_BOOKING_STATE_KEY]: request });
+};
+
+/**
+ * Deliver a scheduler request: to the separate scheduler window when one is
+ * open (the main window stays on the patient screen), else by navigating
+ * this window to /scheduler.
+ */
+const openScheduler = (navigate: NavigateFunction, state: Record<string, unknown>): void => {
+  if (!isSchedulerWindow() && isSchedulerWindowOpen()) {
+    queueSchedulerWindowHandoff(state);
+    if (openSchedulerWindow()) return;
+  }
+  navigate("/scheduler", { state });
 };
 
 // ---------------------------------------------------------------------------
@@ -135,7 +152,5 @@ export const openSchedulerAtAppointment = (
   navigate: NavigateFunction,
   request: SchedulerFocusRequest,
 ): void => {
-  navigate("/scheduler", {
-    state: { [SCHEDULER_FOCUS_STATE_KEY]: request },
-  });
+  openScheduler(navigate, { [SCHEDULER_FOCUS_STATE_KEY]: request });
 };

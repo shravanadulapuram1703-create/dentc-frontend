@@ -28,8 +28,12 @@ import {
   ShieldCheck,
   ShieldAlert,
   Banknote,
+  ExternalLink,
 } from "lucide-react";
 import AppShell from "../layout/AppShell";
+import SchedulerWindowBar from "@/features/scheduler-window/SchedulerWindowBar";
+import { openSchedulerWindow } from "@/features/scheduler-window/schedulerWindow";
+import { useAppointmentSync } from "@/services/appointmentSync";
 import WeekView from "../scheduler/WeekView";
 import MonthView from "../scheduler/MonthView";
 import AppointmentDetailsPopover from "../scheduler/AppointmentDetailsPopover";
@@ -203,6 +207,8 @@ interface SchedulerProps {
   onLogout: () => void;
   currentOffice: string;
   setCurrentOffice: (office: string) => void;
+  /** Rendered as the separate scheduler window (compact header, no GlobalNav). */
+  windowed?: boolean;
 }
 
 /** Scheduler clipboard (Denticon Cut / Copy / Paste). Cut moves the original
@@ -248,6 +254,7 @@ export default function Scheduler({
   onLogout,
   currentOffice,
   setCurrentOffice,
+  windowed = false,
 }: SchedulerProps) {
   // Working-office name for the header (the raw "OFF-<id>" key was rendered).
   const officeScope = useOfficeScope();
@@ -669,14 +676,45 @@ export default function Scheduler({
     return map;
   }, [validAppointments, selectedDate]);
 
+  // Background refresh (no spinner): another window wrote an appointment, or
+  // this window came back to the front after a while — the scheduler can run
+  // in its own window beside the rest of the app (features/scheduler-window).
+  const [reloadTick, setReloadTick] = useState(0);
+  const silentReloadRef = useRef(false);
+  const lastLoadAtRef = useRef(0);
+  const requestSilentReload = () => {
+    silentReloadRef.current = true;
+    setReloadTick((t) => t + 1);
+  };
+  useAppointmentSync(() => requestSilentReload());
+  useEffect(() => {
+    const STALE_AFTER_MS = 20_000;
+    const onFocus = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastLoadAtRef.current < STALE_AFTER_MS) return;
+      requestSilentReload();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, []);
+
   // Fetch appointments when date changes
   useEffect(() => {
     // A slower, superseded load (e.g. the initial "today" fetch racing a jump
     // to another date) must not overwrite the newer one.
     let stale = false;
+    const silent = silentReloadRef.current;
+    silentReloadRef.current = false;
+    lastLoadAtRef.current = Date.now();
     const loadAppointments = async () => {
-      setIsLoadingAppointments(true);
-      setError(null);
+      if (!silent) {
+        setIsLoadingAppointments(true);
+        setError(null);
+      }
       try {
         // Fetch the range the current view needs (day / week / month),
         // scoped to the office and any active filters.
@@ -689,9 +727,11 @@ export default function Scheduler({
         if (!stale) setAppointments(data);
       } catch (err: any) {
         if (stale) return;
-        setError(`Failed to load appointments: ${err.message}`);
         console.error("Error loading appointments:", err);
+        // A failed background refresh keeps the grid that is on screen.
+        if (!silent) setError(`Failed to load appointments: ${err.message}`);
       } finally {
+        // Also clears a spinner left by a non-silent load this one superseded.
         if (!stale) setIsLoadingAppointments(false);
       }
     };
@@ -700,7 +740,7 @@ export default function Scheduler({
     return () => {
       stale = true;
     };
-  }, [selectedDate, currentOffice, viewMode, filterStatus, filterProvider, filterOperatory]);
+  }, [selectedDate, currentOffice, viewMode, filterStatus, filterProvider, filterOperatory, reloadTick]);
 
   // "Go to appointment" hand-off (Patient Overview → Appointments → date).
   // Jump to the day view of that date in the appointment's office, clear the
@@ -2092,7 +2132,12 @@ export default function Scheduler({
   // with the number of operatories, avoiding empty gaps on the right.
 
   return (
-    <AppShell onLogout={onLogout} currentOffice={currentOffice} setCurrentOffice={setCurrentOffice}>
+    <SchedulerShell
+      windowed={windowed}
+      onLogout={onLogout}
+      currentOffice={currentOffice}
+      setCurrentOffice={setCurrentOffice}
+    >
       {/* Fill exactly the viewport below the fixed nav and let ONLY the grid
           scroll. Without this the page also scrolls, which drags the grid's
           sticky operatory headers up over the date/filter bar. */}
@@ -2244,6 +2289,21 @@ export default function Scheduler({
                 <Palette className="w-4 h-4" strokeWidth={2} />
                 Legend
               </button>
+              {!windowed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!openSchedulerWindow()) {
+                      alert("Your browser blocked the Scheduler window. Allow pop-ups for this site and try again.");
+                    }
+                  }}
+                  className="px-2.5 py-1.5 bg-white/10 text-white border border-white/30 hover:bg-white/20 rounded-md transition-colors flex items-center gap-1.5 text-xs font-medium"
+                  title="Open the Scheduler in a separate window so you can keep it open while working elsewhere"
+                >
+                  <ExternalLink className="w-4 h-4" strokeWidth={2} />
+                  Pop out
+                </button>
+              )}
               <button
                 onClick={() => handleAddNewAppointment()}
                 className="px-3 py-1.5 bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-md transition-colors flex items-center gap-1.5 text-xs font-semibold shadow-sm ml-1"
@@ -3407,6 +3467,35 @@ export default function Scheduler({
           />
         )}
       </div>
-    </AppShell>
+    </SchedulerShell>
+  );
+}
+
+/** Main-app chrome (GlobalNav) normally; the compact window bar in the pop-up. */
+function SchedulerShell({
+  windowed,
+  children,
+  onLogout,
+  currentOffice,
+  setCurrentOffice,
+}: {
+  windowed: boolean;
+  children: React.ReactNode;
+  onLogout: () => void;
+  currentOffice: string;
+  setCurrentOffice: (office: string) => void;
+}) {
+  if (!windowed) {
+    return (
+      <AppShell onLogout={onLogout} currentOffice={currentOffice} setCurrentOffice={setCurrentOffice}>
+        {children}
+      </AppShell>
+    );
+  }
+  return (
+    <div className="min-h-screen bg-[#F7F9FC]">
+      <SchedulerWindowBar />
+      <div className="pt-[var(--app-nav-height)]">{children}</div>
+    </div>
   );
 }
