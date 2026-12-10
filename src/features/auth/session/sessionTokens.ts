@@ -91,6 +91,7 @@ export function tokenExpiryMs(token: string | null): number | null {
   if (!token) return null;
   try {
     const part = token.split(".")[1];
+    if (!part) return null;
     const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
     const exp = (JSON.parse(json) as { exp?: number }).exp;
     return typeof exp === "number" ? exp * 1000 : null;
