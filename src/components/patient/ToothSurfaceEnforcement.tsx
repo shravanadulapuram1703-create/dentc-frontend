@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, AlertCircle } from "lucide-react";
 import { formatToothList, parseToothList, sortTeeth, toothRange } from "@/features/procedures/multiTooth";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 // ProcedureCode interface that matches backend structure
 interface ProcedureCode {
@@ -126,16 +127,7 @@ export default function ToothSurfaceEnforcement({
   }, [isOpen, initialTooth, initialQuadrant, initialSurfaces, initialMaterials]);
 
   // Prevent body scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
 
   // Early return if modal is not open
   if (!isOpen) return null;

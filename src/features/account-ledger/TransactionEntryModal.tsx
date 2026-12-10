@@ -22,6 +22,7 @@ import {
 import AddProceduresTab from '@/features/transactions/AddProceduresTab';
 import PaymentsTab from '@/features/transactions/PaymentsTab';
 import AdjustmentsTab from '@/features/transactions/AdjustmentsTab';
+import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
 type Tab = 'add' | 'payments' | 'adjustments';
 
@@ -78,12 +79,7 @@ export default function TransactionEntryModal({
   const { definitions: adjustmentDefs } = useDefinitions('adjustment');
 
   // Lock body scroll while open.
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, []);
+  useBodyScrollLock(true);
 
   // Outstanding (claim/payment-eligible) procedures for the Payments/Adjustments grids.
   useEffect(() => {

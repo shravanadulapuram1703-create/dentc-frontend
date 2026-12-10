@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import GlobalNav from "../GlobalNav";
+import { releaseStaleBodyScrollLock } from "../../hooks/useBodyScrollLock";
 
 export interface AppShellProps {
   onLogout: () => void;
@@ -44,6 +46,12 @@ export default function AppShell({
   contained = false,
   contentClassName = "",
 }: AppShellProps) {
+  // A modal scroll lock must never outlive the screen it was opened on.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    releaseStaleBodyScrollLock();
+  }, [pathname]);
+
   return (
     <div className={`min-h-screen ${bgClassName}`}>
       <GlobalNav

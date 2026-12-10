@@ -33,7 +33,9 @@ function lock(): void {
   if (lockCount++ > 0) return;
 
   const { body, documentElement } = document;
-  restoreOverflow = body.style.overflow;
+  // Never capture another lock's "hidden" as the value to restore — that is
+  // how the page got stuck unscrollable after closing a Ledger modal.
+  restoreOverflow = body.style.overflow === "hidden" ? "" : body.style.overflow;
   restorePaddingRight = body.style.paddingRight;
 
   // Measure before hiding the scrollbar, otherwise the gap reads as 0.
@@ -52,6 +54,17 @@ function release(): void {
 
   document.body.style.overflow = restoreOverflow;
   document.body.style.paddingRight = restorePaddingRight;
+}
+
+/**
+ * Safety net, called on every route change: with no overlay holding a lock,
+ * the page must scroll. Clears a `body` overflow lock left behind by any
+ * overlay that bypassed this hook (or unmounted mid-transition).
+ */
+export function releaseStaleBodyScrollLock(): void {
+  if (lockCount > 0) return;
+  const { body } = document;
+  if (body.style.overflow === "hidden") body.style.overflow = "";
 }
 
 /**

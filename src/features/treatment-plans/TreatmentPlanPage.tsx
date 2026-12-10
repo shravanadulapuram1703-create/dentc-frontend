@@ -333,7 +333,11 @@ export default function TreatmentPlanPage() {
       await queryClient.invalidateQueries({ queryKey: ['tx-item-ins-detail'] });
     } catch (err) {
       console.error(err);
-      toast.error(`${label} failed`);
+      // Show the server's reason (e.g. "D4341 requires a quadrant") instead of a bare "failed".
+      const e = err as { response?: { data?: { error?: { message?: string }; detail?: unknown } } };
+      const data = e?.response?.data;
+      const why = data?.error?.message || (typeof data?.detail === 'string' ? data.detail : '');
+      toast.error(why ? `${label} failed: ${why}` : `${label} failed`);
     } finally {
       setBusy(false);
     }
@@ -357,7 +361,7 @@ export default function TreatmentPlanPage() {
    * one separate treatment-plan item per tooth.
    */
   const addPlannedProcedures = (
-    lines: { code: ProcedureCodeRead; tooth?: string; surface?: string }[],
+    lines: { code: ProcedureCodeRead; tooth?: string; surface?: string; quadrant?: string | null; material_id?: number | null }[],
     head: EntryState = entry,
   ) =>
     run('Add procedure', async () => {
@@ -371,7 +375,7 @@ export default function TreatmentPlanPage() {
       // pick order) unless the user typed an Order ID — never ordered by code.
       const firstOrder = head.order ?? nextPriorityFrom(items, plan_id, head.phase);
       let added = 0;
-      for (const { code, tooth, surface } of lines) {
+      for (const { code, tooth, surface, quadrant, material_id } of lines) {
         let priced = prices.get(code.code);
         if (!priced) {
           priced = await priceProcedure(feeCtx, coverageCtx, code.code, {
@@ -388,6 +392,8 @@ export default function TreatmentPlanPage() {
           description: code.description,
           tooth: tooth || null,
           surface: surface || null,
+          quadrant: quadrant || null,
+          material_id: material_id ?? null,
           fee: priced.fee,
           insurance_estimate: priced.insurance_estimate,
           priority: head.order ?? firstOrder + added,
@@ -423,10 +429,14 @@ export default function TreatmentPlanPage() {
     };
     setEntry(next);
     // One result per tooth — each becomes its own plan item.
-    if (rows.length) void addPlannedProcedures(rows.map((r) => ({ code: r.code, tooth: r.tooth, surface: r.surface })), next);
-    // NOTE: quadrant / material_id are validated here but treatment_plan_items
-    // has no column for them (PROC-INT-5) — they are carried by the charge when
-    // the item is posted through the same pop-up on the ledger side.
+    // Quadrant / material ride along: treatment_plan_items stores them (PROC-INT-5)
+    // and the server rejects a quadrant code such as D4341 without one (PROC-INT-8).
+    if (rows.length) {
+      void addPlannedProcedures(
+        rows.map((r) => ({ code: r.code, tooth: r.tooth, surface: r.surface, quadrant: r.quadrant, material_id: r.material_id })),
+        next,
+      );
+    }
   };
 
   const onChangeProvider = (providerId: string) => {

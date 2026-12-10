@@ -51,6 +51,7 @@ import {
 } from './procedureRequirements';
 import { formatToothList, parseToothList, sortTeeth, toothRange } from './multiTooth';
 import { fetchProcedureReadiness, readinessLabels, type ProcedureReadiness } from './supportingRecords';
+import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 
 export interface ProcedureDetailsHeader {
   provider_id: string;
@@ -184,11 +185,7 @@ export default function ProcedureDetailsDialog({ mode, office_id, patient_id, ro
   const materialsQuery = useListChartMaterials({ size: 200 });
   const materials = useMemo(() => materialsQuery.data?.items ?? [], [materialsQuery.data]);
 
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = prev; };
-  }, []);
+  useBodyScrollLock(true);
 
   const patch = (i: number, p: Partial<RowState>) =>
     setState((s) => s.map((row, idx) => (idx === i ? { ...row, ...p } : row)));

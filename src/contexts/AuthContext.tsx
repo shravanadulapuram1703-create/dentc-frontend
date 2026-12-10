@@ -4,7 +4,7 @@ import {
   useContext,
   useEffect,
   useState,
-  ReactNode,
+  type ReactNode,
 } from "react";
 import { toast } from "sonner";
 import api from "../services/api";
@@ -22,6 +22,20 @@ import {
   resolveInitialOffice,
 } from "@/features/office-scope/officeScopeModel";
 import {
+  ACCESS_TOKEN_KEY,
+  consumeLogoutNotice,
+  getSessionPolicy,
+  sessionEndedMessage,
+  setLogoutNotice,
+  storeTokens,
+  type TokenPayload,
+} from "@/features/auth/session/sessionTokens";
+import {
+  IdleTimeoutGuard,
+  markActivity,
+  type AutoLogoutReason,
+} from "@/features/auth/session/IdleTimeoutGuard";
+import {
   clearTabOffice,
   getLastOffice,
   getTabOffice,
@@ -30,6 +44,9 @@ import {
 } from "@/features/office-scope/officeScopeStorage";
 
 /* -------------------- TYPES -------------------- */
+
+/** Why a session ended — sent to `/auth/logout` and recorded in the audit log. */
+type LogoutReason = "user" | AutoLogoutReason;
 
 /**
  * Discriminated result of a login attempt so the UI can show a specific
@@ -407,8 +424,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const token = tokens.access_token;
 
-      localStorage.setItem("access_token", token);
-      localStorage.setItem("refresh_token", tokens.refresh_token);
+      // Tokens + the server's session policy (idle timeout, absolute end).
+      storeTokens(tokens as TokenPayload);
+      markActivity();
 
       api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
 
@@ -451,13 +469,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   /* ---------- LOGOUT ---------- */
 
-  const logout = async () => {
+  const performLogout = async (reason: LogoutReason) => {
     // Set loading state immediately - this triggers the overlay to show
     setIsLoggingOut(true);
     try {
       const refresh = localStorage.getItem("refresh_token");
       if (refresh) {
-        await api.post("/api/v1/auth/logout", { refresh_token: refresh });
+        // `reason` lands on the audit row: automatic logoff vs user action.
+        await api.post("/api/v1/auth/logout", { refresh_token: refresh, reason });
       }
     } catch (err) {
       console.error("Logout API error:", err);
@@ -482,6 +501,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const logout = () => performLogout("user");
+
+  /* ---------- AUTOMATIC LOGOFF (idle / absolute limit) ---------- */
+  // A full navigation, not a router push: it also drops every in-memory query
+  // cache holding patient data. The reason is shown on the login screen.
+  const autoLogout = useCallback(
+    async (reason: AutoLogoutReason, serverCode?: string | null) => {
+      const minutes = Math.round(getSessionPolicy().idle_timeout_seconds / 60);
+      const message =
+        reason === "idle_timeout" && !serverCode
+          ? `You were signed out after ${minutes} minutes of inactivity to protect patient privacy. Please log in again.`
+          : sessionEndedMessage(serverCode ?? reason);
+      setLogoutNotice(message);
+      await performLogout(reason);
+      window.location.href = "/login";
+    },
+    // performLogout only reads storage + stable setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  /* ---------- NOTICE FROM AN AUTOMATIC SIGN-OUT ---------- */
+  useEffect(() => {
+    const notice = consumeLogoutNotice();
+    if (notice) {
+      // Defer so the Toaster (mounted beside this provider) is subscribed.
+      const id = window.setTimeout(() => toast.info(notice, { duration: 10_000 }), 300);
+      return () => window.clearTimeout(id);
+    }
+  }, []);
+
+  /* ---------- SIGN OUT EVERY TAB TOGETHER ---------- */
+  // Another tab logged out (or timed out) and cleared the shared tokens: this
+  // tab must not keep showing patient data.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage) return;
+      if (e.key !== null && e.key !== ACCESS_TOKEN_KEY) return;
+      if (localStorage.getItem(ACCESS_TOKEN_KEY) !== null) return;
+      if (!isAuthenticated) return;
+      window.location.href = "/login";
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [isAuthenticated]);
+
   const markFirstLoginComplete = () => {
     if (user?.isFirstLogin) {
       const updated = { ...user, isFirstLogin: false };
@@ -494,14 +559,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   useEffect(() => {
     const handleUnauthorized = async (event: Event) => {
-      const customEvent = event as CustomEvent<{ message?: string }>;
-      const message = customEvent.detail?.message || "Your session has expired. Please log in again.";
-
-      // Modern, non-blocking notice. The axios response interceptor
-      // (src/services/api.ts) performs the actual redirect to /login.
-      toast.error(message);
-
-      // Call logout to clean up state.
+      // The server refused to renew the session. `api.ts` already stored the
+      // notice for the login screen and is redirecting; clean up state here.
+      void event;
       await logout();
     };
 
@@ -532,6 +592,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {isAuthenticated && !isLoggingOut && (
+        <IdleTimeoutGuard onAutoLogout={autoLogout} onLogout={() => void logout()} />
+      )}
     </AuthContext.Provider>
   );
 }

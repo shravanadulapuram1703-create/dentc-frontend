@@ -8,6 +8,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { buildTicketContext } from "../lib/environmentContext";
 import ReportIssueForm from "./ReportIssueForm";
 import type { TicketFormValues, TicketSubmitResult } from "../types";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface Props {
   open: boolean;
@@ -50,13 +51,11 @@ export default function ReportIssueDialog({ open, onClose, prefill, onSubmitted 
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
     };
   }, [open, onClose]);
+  useBodyScrollLock(open);
 
   if (!open) return null;
 

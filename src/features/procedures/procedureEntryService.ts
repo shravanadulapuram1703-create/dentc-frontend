@@ -300,6 +300,9 @@ export interface PlannedProcedureInput {
   description?: string | null;
   tooth?: string | null;
   surface?: string | null;
+  /** UR/UL/LL/LR — required by quadrant codes (e.g. D4341); the server rejects the item without it (PROC-INT-8). */
+  quadrant?: string | null;
+  material_id?: number | null;
   fee: number | string;
   insurance_estimate?: number | string | null;
   discount?: number | string | null;
@@ -378,6 +381,8 @@ export async function planProcedure(input: PlannedProcedureInput): Promise<Plann
     description: input.description ?? null,
     tooth: input.tooth || null,
     surface: input.surface || null,
+    quadrant: input.quadrant || null,
+    ...(input.material_id != null ? { material_id: input.material_id } : {}),
     fee: num(input.fee).toFixed(2),
     ...(input.discount != null ? { discount: input.discount } : {}),
     priority,
@@ -433,6 +438,9 @@ export async function postPlanItemToLedger(args: {
     hygienist_id: args.hygienist_id,
     tooth: item.tooth,
     surface: item.surface,
+    // A quadrant code (e.g. D4341) is rejected without its quadrant (PROC-INT-8).
+    quadrant: item.quadrant,
+    material_id: item.material_id,
     fee,
     insurance_estimate,
     patient_estimate: Math.max(0, num(fee) - num(insurance_estimate)),

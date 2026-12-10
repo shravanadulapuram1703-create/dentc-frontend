@@ -49,6 +49,7 @@ import AddNewPatient from "../pages/AddNewPatient";
 import QuickNewPatientAppointment, {
   type QuickAppointmentFormData,
 } from "./QuickNewPatientAppointment";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface NewAppointmentModalProps {
   isOpen: boolean;
@@ -210,19 +211,7 @@ export default function NewAppointmentModal({
   // Explanatory line under the results (invalid Patient ID, PT-SEARCH-1 gap).
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
   // Prevent background scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      // Store original overflow style
-      const originalOverflow = document.body.style.overflow;
-      // Prevent scrolling
-      document.body.style.overflow = "hidden";
-
-      // Cleanup function to restore scrolling when modal closes
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
-    }
-  }, [isOpen]);
+  useBodyScrollLock(isOpen);
 
   // Helper to format date as YYYY-MM-DD
   const formatDateYYYYMMDD = (date: Date): string => {
