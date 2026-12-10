@@ -652,6 +652,8 @@ export default function RestorativeChart() {
         description: e.description,
         tooth: e.tooth,
         surface: e.surface || null,
+        quadrant: e.quadrant ?? null,
+        material_id: e.material_id ?? null,
         fee: e.fee,
         insurance_estimate: e.insurance_estimate,
         phase_id,

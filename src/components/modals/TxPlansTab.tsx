@@ -5,18 +5,24 @@
 // be planned without leaving the appointment. "Add…" runs the same flow as the
 // patient's Treatment Plan screen: pick a code, price it from the fee schedule,
 // POST a treatment_plan_item (creating the plan when the patient has none).
+// Codes that need a tooth / surfaces / quadrant / material (e.g. D4341 needs a
+// quadrant — the server rejects it otherwise) open the shared Add Procedure
+// Details pop-up first, exactly like the Treatment Plan page.
 
 import { ChevronRight, ChevronDown, Loader2, Plus } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { TreatmentPlan as ApiTreatmentPlan, Provider, ProcedureCode } from '../../services/schedulerApi';
-import {
-  createTreatmentPlan,
-  createTreatmentPlanItem,
-  listTreatmentPlans,
-} from '@/api/generated/endpoints/treatment-plans/treatment-plans';
+import { getProcedureCode } from '@/api/generated/endpoints/procedures/procedures';
+import type { ProcedureCodeRead } from '@/api/generated/model';
 import { resolveProcedureFeeFor as resolveProcedureFee, type FeeScheduleContext } from '@/features/pricing';
 import { announceProcedureChange } from '@/features/procedures/procedureSync';
-import { nextPlanItemPriority } from '@/features/procedures/procedureEntryService';
+import { planProcedure } from '@/features/procedures/procedureEntryService';
+import { needsProcedureDetails } from '@/features/procedures/procedureRequirements';
+import ProcedureDetailsDialog, {
+  type ProcedureDetailsHeader,
+  type ProcedureDetailsRowResult,
+} from '@/features/procedures/ProcedureDetailsDialog';
 import { providerDisplayLabel } from '@/services/providerDirectory';
 
 interface TxPlanProcedure {
@@ -62,10 +68,17 @@ interface TxPlansTabProps {
   onSelectProcedures: (procedures: TxPlanProcedure[]) => void;
 }
 
-const genId = (): string =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `tp-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+/** Server error text (`{error:{message}}` envelope or FastAPI `detail`). */
+const apiErrorText = (err: unknown, fallback: string): string => {
+  const e = err as { response?: { data?: { error?: { message?: string }; detail?: unknown } }; message?: string };
+  const data = e?.response?.data;
+  return data?.error?.message || (typeof data?.detail === 'string' ? data.detail : '') || e?.message || fallback;
+};
+
+const todayIso = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export default function TxPlansTab({
   treatmentPlans: initialTreatmentPlans,
@@ -124,6 +137,8 @@ export default function TxPlansTab({
   const [addPhase, setAddPhase] = useState(1);
   const [saving, setSaving] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  /** Code awaiting tooth / surface / quadrant / material in the details pop-up. */
+  const [detailsCode, setDetailsCode] = useState<ProcedureCodeRead | null>(null);
 
   useEffect(() => setAddProviderId(defaultProviderId), [defaultProviderId]);
   useEffect(() => {
@@ -161,74 +176,94 @@ export default function TxPlansTab({
     );
   };
 
-  /** Create the treatment-plan item — same call the Treatment Plan screen makes. */
+  /**
+   * Save one plan item per line through the shared entry service (same call the
+   * Treatment Plan screen makes): it resolves/creates the plan, appends at the
+   * bottom of the plan + phase, and carries tooth / surface / quadrant / material.
+   */
+  const savePlanItems = async (
+    code: ProcedureCodeRead,
+    lines: { tooth?: string | null; surface?: string | null; quadrant?: string | null; material_id?: number | null }[],
+    provider_id: string,
+    diagnosed_date: string | null,
+  ) => {
+    if (patientId == null) return;
+    const priced = await resolveProcedureFee(feeContext, code.code, {
+      default_fee: Number(code.default_fee ?? 0),
+    }).catch(() => null);
+    let plan_id: string | null = addPlanId || null;
+    for (const line of lines) {
+      const res = await planProcedure({
+        patient_id: patientId,
+        office_id: officeId,
+        plan_id,
+        procedure_code: code.code,
+        description: code.description,
+        tooth: line.tooth || null,
+        surface: line.surface || null,
+        quadrant: line.quadrant || null,
+        material_id: line.material_id ?? null,
+        // Server fills the coverage split (no client insurance_estimate).
+        fee: priced?.fee ?? code.default_fee ?? 0,
+        phase_id: addPhase,
+        provider_id: provider_id || null,
+        diagnosed_date,
+        announce: false,
+      });
+      // Every line of one pick lands in the same plan (even a freshly created one).
+      plan_id = res.plan_id;
+    }
+    setAddCode('');
+    setShowAdd(false);
+    setDetailsCode(null);
+    // The patient's Treatment Plan page and Restorative Chart pick this up.
+    announceProcedureChange({ patient_id: patientId, kinds: ['plan_item', 'plan'] });
+    onRefresh();
+  };
+
+  /** "Add to plan": open the details pop-up when the code needs it, else save directly. */
   const handleCreatePlanItem = async () => {
     setAddError(null);
     if (patientId == null) {
       setAddError('This patient has no backend id, so a plan cannot be created.');
       return;
     }
-    const code = procedureCodes.find(
-      (c) => c.code.toLowerCase() === addCode.trim().toLowerCase(),
-    );
-    if (!code) {
+    const typed = addCode.trim();
+    const known = procedureCodes.find((c) => c.code.toLowerCase() === typed.toLowerCase());
+    if (!known) {
       setAddError(`"${addCode}" is not a known procedure code.`);
       return;
     }
 
     setSaving(true);
     try {
-      // Reuse the selected plan, or create the patient's first one.
-      let planId = addPlanId;
-      let planCreated = false;
-      if (!planId) {
-        const existing = await listTreatmentPlans({ patient_id: patientId, size: 200 }).catch(
-          () => null,
-        );
-        planId = existing?.items?.[0]?.id ?? '';
-        if (!planId) {
-          planCreated = true;
-          planId = genId();
-          await createTreatmentPlan({
-            id: planId,
-            patient_id: patientId,
-            office_id: officeId,
-            name: 'Treatment Plan 1',
-            status: 'active',
-          });
-        }
+      // The scheduler's code list carries no tooth/quadrant requirements — read the full row.
+      const code = await getProcedureCode(known.code);
+      if (needsProcedureDetails(code)) {
+        setDetailsCode(code);
+        return;
       }
-
-      const priced = await resolveProcedureFee(feeContext, code.code, {
-        default_fee: code.defaultFee,
-      }).catch(() => null);
-
-      await createTreatmentPlanItem({
-        id: genId(),
-        plan_id: planId,
-        procedure_code: code.code,
-        description: code.description,
-        fee: priced?.fee ?? code.defaultFee,
-        // Server fills the coverage split (no client insurance_estimate).
-        // New lines go to the bottom of their plan + phase, never ordered by code.
-        priority: planCreated ? 1 : await nextPlanItemPriority(planId, addPhase),
-        phase_id: addPhase,
-        billing_order: String(addPhase),
-        status: 'diagnosed',
-        provider_id: addProviderId || null,
-        diagnosed_by: addProviderId || null,
-      });
-
-      setAddCode('');
-      setShowAdd(false);
-      // The patient's Treatment Plan page and Restorative Chart pick this up.
-      announceProcedureChange({ patient_id: patientId, kinds: ['plan_item'] });
-      onRefresh();
-    } catch (err: any) {
+      await savePlanItems(code, [{}], addProviderId, null);
+    } catch (err: unknown) {
       console.error('Error creating treatment plan item:', err);
-      setAddError(
-        err?.response?.data?.detail || err?.message || 'Failed to add the procedure to a plan',
-      );
+      setAddError(apiErrorText(err, 'Failed to add the procedure to a plan'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Details pop-up SAVE: one plan item per tooth, with the quadrant / material picked. */
+  const onDetailsSave = async (rows: ProcedureDetailsRowResult[], head: ProcedureDetailsHeader) => {
+    if (!detailsCode || rows.length === 0) return;
+    setSaving(true);
+    setAddError(null);
+    try {
+      if (head.provider_id) setAddProviderId(head.provider_id);
+      await savePlanItems(detailsCode, rows, head.provider_id || addProviderId, head.date || null);
+    } catch (err: unknown) {
+      console.error('Error creating treatment plan item:', err);
+      setAddError(apiErrorText(err, 'Failed to add the procedure to a plan'));
+      setDetailsCode(null);
     } finally {
       setSaving(false);
     }
@@ -346,6 +381,22 @@ export default function TxPlansTab({
           {addError && <p className="mt-2 text-xs text-[#B91C1C]">{addError}</p>}
         </div>
       )}
+
+      {/* Portal: the appointment modal's stacking context must not clip the pop-up. */}
+      {detailsCode &&
+        createPortal(
+          <ProcedureDetailsDialog
+            mode="plan"
+            office_id={officeId}
+            patient_id={patientId}
+            rows={[{ code: detailsCode }]}
+            header={{ provider_id: addProviderId, date: todayIso() }}
+            busy={saving}
+            onSave={onDetailsSave}
+            onClose={() => setDetailsCode(null)}
+          />,
+          document.body,
+        )}
 
       {/* Tree View */}
       <div className="border-2 border-[#E2E8F0] rounded-lg bg-white max-h-96 overflow-y-auto">
